@@ -158,6 +158,18 @@ body.compact-board{--board-size:min(94vw,520px,calc(100dvh - 440px))}
   position:absolute;top:1px;right:3px;line-height:1;pointer-events:none;
   font-size:clamp(.85rem,3.5vw,1.15rem);color:#ffcf3f;text-shadow:0 1px 2px rgba(0,0,0,.6);
 }
+.cell.region-odd{background:rgba(255,205,66,.38)}
+.cell.region-even{background:rgba(90,160,255,.38)}
+.region-legend{
+  display:flex;gap:16px;justify-content:center;margin-top:10px;
+  font-weight:800;font-size:.88rem;color:var(--sub);flex-wrap:wrap;
+}
+.region-legend .swatch{
+  display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:5px;
+  vertical-align:-2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);
+}
+.region-legend .swatch.odd{background:rgba(255,205,66,.65)}
+.region-legend .swatch.even{background:rgba(90,160,255,.65)}
 .cell.corner-flash{animation:cornerFlash .9s ease}
 @keyframes cornerFlash{0%,100%{background:rgba(255,255,255,.045)}35%{background:rgba(255,80,60,.75)}}
 .stone{
@@ -362,6 +374,55 @@ function counts(board){
 }
 const isCorner=(x,y)=>CORNERS.some(([cx,cy])=>cx===x&&cy===y);
 function cornerMoves(board,color){return legalMoves(board,color).filter(m=>isCorner(m.x,m.y));}
+/* 空きマスの集まり（上下左右でつながった空き）。偶数理論の色分けに使う */
+function emptyRegions(board){
+  const seen=new Set(),regs=[];
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+    if(board[y][x]||seen.has(x+","+y))continue;
+    const cells=[],stack=[[x,y]];seen.add(x+","+y);
+    while(stack.length){
+      const[cx,cy]=stack.pop();cells.push([cx,cy]);
+      for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
+        const nx=cx+dx,ny=cy+dy;
+        if(nx>=0&&nx<8&&ny>=0&&ny<8&&!board[ny][nx]&&!seen.has(nx+","+ny)){
+          seen.add(nx+","+ny);stack.push([nx,ny]);
+        }
+      }
+    }
+    regs.push(cells);
+  }
+  return regs;
+}
+/* 完全読み（空き10マス程度まで）。最終石差（黒−白）と最善手順を返す */
+function solveExact(board,color){
+  const memo=new Map();
+  function solve(b,turn){
+    const key=b.flat().map(c=>c||".").join("")+turn;
+    if(memo.has(key))return memo.get(key);
+    const ms=legalMoves(b,turn),oms=legalMoves(b,opp(turn));
+    let res;
+    if(!ms.length&&!oms.length){
+      const c=counts(b);res={diff:c.B-c.W,line:[],final:c};
+    }else if(!ms.length){
+      const s=solve(b,opp(turn));
+      res={diff:s.diff,line:[{color:turn,pass:true},...s.line],final:s.final};
+    }else{
+      let best=null;
+      for(const m of ms){
+        const s=solve(applyMove(b,m,turn),opp(turn));
+        if(!best||(turn==="B"?s.diff>best.diff:s.diff<best.diff))
+          best={diff:s.diff,line:[{color:turn,coord:coord(m.x,m.y)},...s.line],final:s.final};
+      }
+      res=best;
+    }
+    memo.set(key,res);return res;
+  }
+  return solve(board,color);
+}
+function lastMoverOf(line){
+  const moves=line.filter(s=>!s.pass);
+  return moves.length?moves[moves.length-1].color:null;
+}
 
 /* ================= state / progress ================= */
 const store={
@@ -380,13 +441,13 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 /* 学年別漢字配当表に基づく配当学年（アプリ内で使う漢字のみ収録。
    配列の index+1 が学年。7 = 中学校以降・表外で、小6でもふりがなが付く） */
 const KANJI_GRADES=[
-  "一右下空見左字手出小上人正石先大中二入白力学年文目口山生気",
+  "一右下空見左字手出小上人正石先大中二入白力学年文目口山生気名",
   "引何家画回外角間強形言原後語交合黄黒今作止思弱少場色心数切前多直通点同道読内売番分歩方明門用理考星広自教記近牛線丸体知",
-  "悪安央開階起局始持式実取終集所勝身真深全相想族打対代第題定度動表負物返放面問由予葉漢決次部練習暗両流追守反受意横注苦転",
-  "以覚機共好候最残試種初説戦選側置低得敗付夫別辺変法末無良例連続告印差士失型録完成順位類不材周",
-  "価解確禁険減個再示序接設則損断判比評保増質応余防略利備準許逆",
+  "悪安央開階起局始持式実取終集所勝身真深全相想族打対代第題定度動表負物返放面問由予葉漢決次部練習暗両流追守反受意横注苦転事",
+  "以覚機共好候最残試種初説戦選側置低得敗付夫別辺変法末無良例連続告印差士失型録完成順位類不材周結果案",
+  "価解確禁険減個再示序接設則損断判比評保増質応余防略利備準許逆条件移責識採程",
   "沿割危収視探段値認補宝枚優欲論善覧片難",
-  "丈伸偶戻扱挑斜替狙献癖盤端緒罠詰貪践較逃違避隣渡裕含絞押兎占拠壁攻般典埋挟"
+  "丈伸偶戻扱挑斜替狙献癖盤端緒罠詰貪践較逃違避隣渡裕含絞押兎占拠壁攻般典埋挟奇途添"
 ];
 const KANJI_GRADE={};
 KANJI_GRADES.forEach((s,i)=>{for(const ch of s)KANJI_GRADE[ch]=i+1;});
@@ -429,6 +490,11 @@ const WORD_READINGS={
   "戦略":"せん|りゃく","解説":"かい|せつ","両端":"りょう|はし","両方":"りょう|ほう",
   "両すみ":"りょう","不利":"ふ|り","準備":"じゅん|び","反対":"はん|たい","受ける":"う","周り":"まわ","注意":"ちゅう|い","挟む":"はさ","気をつけて":"き","許す":"ゆる","逆転":"ぎゃく|てん","苦しい":"くる","題材":"だい|ざい","続けて":"つづ","一例":"いち|れい","守る":"まも","防ぐ":"ふせ","埋ま":"う","空き":"あ","返され":"かえ",
   "入りにくい":"はい","知られ":"し","伸び":"の","止め":"と","難し":"むずか",
+  "奇数":"き|すう","石差":"せき|さ","弱点":"じゃく|てん","手順":"て|じゅん","最善":"さい|ぜん","次善":"じ|ぜん",
+  "結果":"けっ|か","条件":"じょう|けん","読み切":"よ|き","数え":"かぞ","割り込":"わ|こ","集まり":"あつ",
+  "分かれ":"わ","空き":"あ","攻める":"せ","辺":"へん","形":"かたち","最後の":"さい|ご",
+  "途中":"と|ちゅう","案内":"あん|ない","採点":"さい|てん","程度":"てい|ど",
+  "得だ":"とく","得を":"とく","得する":"とく","人が得":"ひと|とく",
   "減ら":"へ","実質":"じっ|しつ","連続":"れん|ぞく","中盤":"ちゅう|ばん","中心":"ちゅう|しん",
   "予告":"よ|こく","応手":"おう|しゅ","盤面":"ばん|めん","星印":"ほし|じるし","余裕手":"よ|ゆう|しゅ","自分":"じ|ぶん","同士":"どう|し","損失":"そん|しつ","含む":"ふく","判定":"はん|てい","一覧":"いち|らん","記録":"き|ろく","練習":"れん|しゅう","解け":"と","悪く":"わる","一番":"いち|ばん","目安":"め|やす","回数":"かい|すう","全部":"ぜん|ぶ","多い":"おお","角献上":"かく|けん|じょう","角":"かど","比べ":"くら","保て":"たも","終わ":"お","兎定石":"うさぎ|じょう|せき","牛定石":"うし|じょう|せき","完成":"かん|せい","入り口":"い|ぐち","丸暗記":"まる|あん|き","順番":"じゅん|ばん","順位":"じゅん|い","負け":"ま","勝っ":"か","勝ち":"か","外れ":"はず","自動":"じ|どう"
 };
@@ -455,6 +521,8 @@ const KANJI_READING={
   通:"とお",道:"みち",目:"め",記:"き",近:"ちか",次:"つぎ",部:"ぶ",練:"れん",習:"しゅう",型:"かた",録:"ろく",覧:"らん",押:"お",口:"くち",牛:"うし",線:"せん",丸:"まる",体:"からだ",暗:"あん",完:"かん",成:"せい",順:"じゅん",位:"い",兎:"うさぎ",違:"ちが",選:"えら",避:"よ",門:"もん",開:"ひら",間:"ま",険:"けん",階:"かい",
   山:"やま",生:"せい",知:"し",両:"りょう",流:"なが",追:"お",守:"まも",類:"るい",防:"ふせ",略:"りゃく",片:"かた",難:"むずか",
   占:"せん",拠:"きょ",壁:"かべ",攻:"せ",般:"ぱん",典:"てん",埋:"う",挟:"はさ",
+  奇:"き",条:"じょう",件:"けん",結:"けつ",果:"か",事:"こと",善:"ぜん",
+  名:"な",案:"あん",移:"うつ",責:"せ",識:"しき",採:"さい",程:"ほど",途:"と",添:"そ",
   気:"き",反:"はん",受:"う",意:"い",横:"よこ",注:"ちゅう",苦:"くる",転:"てん",不:"ふ",材:"ざい",周:"まわ",利:"り",備:"び",準:"じゅん",許:"ゆる",逆:"ぎゃく",
   隣:"となり",集:"あつ",面:"めん",題:"だい",黄:"き",黒:"くろ",漢:"かん",学:"がく",年:"ねん"
 };
@@ -656,6 +724,162 @@ const STAGES={
     normal:"実戦ミッション：対局でf5から始めてみる。相手が定石を外れたら考え方で判断する。",
     detail:"実戦ミッション：対局でf5から始め、相手が定石を外れた局面では開放度と機動力で判断する。"},
   steps:[]
+},
+6:{
+  title:"辺のたたかい",
+  sub:{kids:"辺の形には、強い形と弱い形があるよ",normal:"山・ウイング・ブロックなど辺の形",detail:"山／ウイング／ピュアブロック／ストナー。辺の形の例外"},
+  intro:{
+    kids:"辺の形には名前があるよ。強い形「山」と、弱い形「ウイング」を見分けよう。すみのとなりでも、辺がつながるなら置いていいことがあるんだ。",
+    normal:"辺の形には強い形と弱い形があります。山とウイング、ブロックとストナーを見分けましょう。角の隣でも、辺がつながるなら打てる例外があります。",
+    detail:"辺の形の例外を扱います。山（辺6マス占拠）とウイング（5マス）、ピュアブロックとToF、片方だけC打ちとストナーです。Stage 2の原則の例外は、辺がつながって形が完成するときです。"
+  },
+  card:{name:"辺の形",formal:"山・ウイング・ピュアブロック・ストナー",
+    text:{kids:"辺は6枚そろうと山で強いよ。5枚のウイングは弱点があるんだ。",
+      normal:"辺6マスの山は強く、5マスのウイングは空いた端が弱点です。",
+      detail:"山は両Cマスが埋まった良い形。ウイング・ピュアブロック・片方C打ちは、角から攻められる形です。"}},
+  mission:{kids:"たいきょくで、辺の形を1回作ってみよう。山ができたらすごいよ！",
+    normal:"実戦ミッション：対局で辺の形を意識して打つ。山を作るか、ウイングを避ける。",
+    detail:"実戦ミッション：対局で辺の形を1つ作る／相手のウイング・ブロックを攻める。勝敗は問いません。"},
+  steps:[
+    {type:"compare",compareMode:"shape",color:"B",candidates:["f8","g1"],answer:"g1",
+     shapeLabels:{g1:"山",f8:"ウイング"},
+     board:["·●●●●●··","··○○○·○·","·●○●○·●·","··○●○●··","·●●○●○··","··○●●●··","···●○○○·","·●●●●···"],
+     q:{kids:"きいろの2つ、どっちがいいと思う？g1はすみのとなりだよ。罠だったはずだけど、今回はどうかな？",
+        normal:"黄色の2候補、どちらが良いでしょう？g1は角の隣です。罠のはずですが、今回はどうでしょう？",
+        detail:"f8とg1を比較してください。g1はCマスですが、上の辺b1〜f1が黒でそろっています。"},
+     ok:{kids:"g1で上の辺が6枚そろって「山」になったよ！白は両すみに置けないんだ。辺がつながるなら、すみのとなりでも置いていいんだね。",
+        normal:"g1でb1〜g1の6枚がそろい「山」になりました。白はa1・h1のどちらにも置けません。辺がつながるなら、角の隣でも打てる例外です。",
+        detail:"山は辺の6マス占拠です。g1はCマスですが辺がつながって完成するため例外で、白の合法手にa1・h1がありません。f8は2枚返しても下辺がウイングのままです。"},
+     ng:{kids:"f8は2枚返せるけど、下の辺は5枚の「ウイング」のまま。g8が空いているのが弱点だよ。上の辺を見てみよう。",
+        normal:"f8は2枚返せますが、下辺は5枚の「ウイング」のままです。空いたg8が弱点になります。上の辺を見てみましょう。",
+        detail:"f8は返し2枚でも下辺b8〜f8のウイングで、g8が弱点です。g1で山を完成させる方が形が良くなります。もう一度選びましょう。"},
+     hints:[{kids:"上の辺はあと1枚で6枚そろうよ",normal:"上の辺はあと1枚で6枚そろいます",detail:"b1〜f1が黒です。g1で山が完成します"},
+            {kids:"すみのとなりでも、辺がつながるなら大丈夫だよ",normal:"辺がつながるなら、角の隣でも打てます",detail:"正解はg1。山の完成です"}]},
+    {type:"compare",compareMode:"shape",color:"B",candidates:["g7","a1"],answer:"a1",
+     shapeLabels:{a1:"すみ＋ブロック攻め",g7:"形はそのまま"},
+     board:["··○○○○··","·○○○○○○·","·●●○●●●·","··●○●○··","·○○●○●··","··●●○○··","···○●···","········"],
+     q:{kids:"白の辺は4枚、その下も白だよ。どう攻めるのがいいと思う？",
+        normal:"白は辺4枚とその下がそろった形です。どう攻めるのが良いでしょう？",
+        detail:"白のピュアブロック（辺c1〜f1と、その下の白）です。g7とa1を比較してください。"},
+     ok:{kids:"まずa1のすみだよ。次にh1も取って両すみにすると、辺の白を全部返す狙いができるんだ。",
+        normal:"まずa1の角です。次にh1も取って両角にし、辺の白をまとめて返す狙いができます。",
+        detail:"ピュアブロックは両角から攻めます。a1→h1と両角を取り、g1（f2を返す）→b1で辺c1〜f1を含む白をまとめて返すToFの狙いです。白の応手で手順は変わります。g7は3枚返しても白h8の角を許します。"},
+     ng:{kids:"g7は3枚返せるけど、白にh8のすみを取られちゃうよ。白の辺の形を攻めてみよう。",
+        normal:"g7は3枚返せますが、白にh8の角を取られます。白の辺の形を攻めましょう。",
+        detail:"g7は返し3枚でも白h8を許し、ブロックはそのままです。両角から攻めるa1が正解です。もう一度選びましょう。"},
+     hints:[{kids:"白の辺は、すみから攻めるよ",normal:"辺の形は角から攻めます",detail:"両角を取るのがToFの入り口です"},
+            {kids:"左上のすみだよ",normal:"左上の角a1です",detail:"正解はa1。次にh1を狙います"}]},
+    {type:"compare",compareMode:"shape",color:"B",candidates:["b1","b7"],answer:"b7",
+     shapeLabels:{b1:"片方だけC打ち",b7:"別の場所"},
+     board:["··○○○○··","·○○●○·●·","·●·●○●··","··○●○●··","·●●○●○··","··○○●●··","···●○···","········"],
+     q:{kids:"b1は2枚返せるよ。置いていいと思う？",
+        normal:"b1は2枚返せます。打って良いでしょう？",
+        detail:"b1とb7を比較してください。上の辺c1〜f1は白で、g1は空いています。"},
+     ok:{kids:"b7だね。b1だけ置くと、白にa1のすみを取られて、h1も止められないんだ。片方だけは危ないよ。",
+        normal:"b7です。b1だけ打つと白a1で返され、h1の角も止められません。片方だけC打ちは危険です。",
+        detail:"片方だけC打ちはストナー攻めを受けます。b1の後は白a1・h1の両角が合法手になります。b7は3枚返して、角も渡しません。"},
+     ng:{kids:"あらら、白にa1のすみを取られちゃうよ。h1も止められないんだ。もう一度選んでみて！",
+        normal:"白にa1の角を取られ、h1も止められません。もう一度選びましょう。",
+        detail:"b1は片方だけC打ちで、白a1・h1の両角を許します。これがストナー攻めです。もう一度選びましょう。"},
+     hints:[{kids:"b1に置くと、白はすみに置けるかな？",normal:"b1の後、白が角に置けるか考えましょう",detail:"c1〜f1が白なので、白a1でb1が返ります"},
+            {kids:"辺のとなりは避けて、別の場所にしよう",normal:"Cマスを避けて、別の場所に打ちましょう",detail:"正解はb7です"}]}
+  ]
+},
+7:{
+  title:"最後に打つ人が得",
+  sub:{kids:"空きの数を数えると、最後の1手がわかるよ",normal:"偶数理論：空きの偶奇で打つ順を決める",detail:"偶数理論・パリティ。パスで偶奇が逆転することに注意"},
+  intro:{
+    kids:"最後に打つ人が得だよ。空きが2つ・4つの場所は相手に先に打たせて、1つ・3つの場所は自分から打とう。色で分けた場所を数えてみよう。",
+    normal:"最後に打つ人が得をします。偶数個の空きは相手から、奇数個の空きは自分から打つのが目安です。色分けした空きを数えてみましょう。",
+    detail:"偶数理論です。空きエリアの偶奇で、最後の1手をどちらが打つかを見ます。ただしパスが起きると偶奇は逆転し、確定石の取り合いで例外もあります。"
+  },
+  card:{name:"最後に打つ人が得",formal:"偶数理論",
+    text:{kids:"2つ・4つの場所は相手から。1つ・3つの場所は自分からだよ。",
+      normal:"偶数個の空きは相手から、奇数個は自分から打つ。",
+      detail:"偶数理論。パスで偶奇が逆転し、確定石の取り合いで例外もあるため、最後は読みと合わせます。"}},
+  mission:{kids:"たいきょくで、最後の1手を打ってみよう。空きを数えるのがコツだよ！",
+    normal:"実戦ミッション：対局の終盤で空きを数え、最後の1手を打つかパスを取る。",
+    detail:"実戦ミッション：対局の終盤で偶奇を数え、最後の1手を打つ／パスを取る。勝敗は問いません。"},
+  steps:[
+    {type:"compare",compareMode:"final",showRegions:true,color:"B",candidates:["h7","a8"],answer:"a8",
+     board:["●●●●●●··","●·●●●●·○","●○●●●●○●","●●●○●○●·","●○○○○●●●","●○○○●○●·","●○○○○○○·","·○○○○○○○"],
+     q:{kids:"空きは8か所。色の場所を数えてみよう。きいろの2つ、どっちから打つのがいいと思う？",
+        normal:"空き8マスです。色分けした空きの数を数えて、黄色の2候補のどちらから打つか考えましょう。",
+        detail:"空きは3・1・1・2・1マスのエリアに分かれています。h7は2マス、a8は1マスのエリアです。どちらから打ちますか。"},
+     ok:{kids:"a8は1つの場所だよ。自分から打つと、最後の1手も黒が打てるんだ。黒40・白24で勝ちだよ！",
+        normal:"a8は1マスのエリアです。自分から打つと最後の1手も黒が打て、黒40対白24になります。",
+        detail:"a8は奇数（1マス）エリアで、最後の1手を黒が打ちます。完全読みで石差+16です。h7は偶数エリアで、6枚返しても石差-2になります。"},
+     ng:{kids:"h7は6枚返せるけど、2つの場所だよ。先に打つと最後の1手が白になっちゃう。数字を見てみよう。",
+        normal:"h7は6枚返せますが、2マスのエリアです。先に打つと最後の1手が白になり、黒31対白33になります。",
+        detail:"h7は偶数（2マス）エリアです。返し6枚でも完全読みの石差は-2で、最後の1手は白です。奇数エリアのa8から打ちましょう。"},
+     hints:[{kids:"空きの数を数えてみよう。1つの場所と2つの場所があるよ",normal:"空きエリアの数を数えましょう。1マスと2マスがあります",detail:"奇数エリアから打つと、最後の1手を自分が打てます"},
+            {kids:"1つの場所から打とう",normal:"1マスのエリアから打ちましょう",detail:"正解はa8です"}]},
+    {type:"compare",compareMode:"final",showRegions:true,color:"B",candidates:["h5","a8"],answer:"a8",
+     board:["·●●●●●●·","○●○○○●··","○○○○○○○○","○●●○○○○○","●●●○●●○·","●○●●●○●·","○●●●○●○●","·●●●●●○·"],
+     q:{kids:"空きは8か所だよ。きいろの2つ、どっちから打つのがいいと思う？",
+        normal:"空き8マスです。黄色の2候補、どちらから打つのが良いでしょう？",
+        detail:"空きは1・3・2・1・1マスのエリアです。h5は2マス、a8は1マスのエリアです。"},
+     ok:{kids:"a8は1つの場所だよ。1枚だけ返しても、最後の1手が黒になって、黒39・白25で勝ちだよ！",
+        normal:"a8は1マスのエリアです。1枚だけ返しても最後の1手が黒になり、黒39対白25になります。",
+        detail:"a8は奇数エリアで完全読みの石差+14、最後の1手は黒です。h5は偶数エリアで4枚返しても石差-10になります。"},
+     ng:{kids:"h5は4枚返せるけど、2つの場所だよ。最後の1手が白になって、黒27・白37になっちゃう。",
+        normal:"h5は4枚返せますが、2マスのエリアです。最後の1手が白になり、黒27対白37になります。",
+        detail:"h5は偶数エリアで、完全読みの石差は-10です。奇数エリアのa8から打ちましょう。もう一度選びましょう。"},
+     hints:[{kids:"1つの場所と2つの場所、どっちからかな？",normal:"1マスと2マスのエリア、どちらからでしょう？",detail:"奇数エリアから打つ手があります"},
+            {kids:"左下の1つの場所だよ",normal:"左下の1マス、a8です",detail:"正解はa8です"}]},
+    {type:"compare",compareMode:"final",showRegions:true,color:"B",candidates:["b1","h5"],answer:"h5",
+     board:["··○○○○○·","●●○●○○○·","·○○○○○·○","●○○●○○○●","●○○●○○●·","●·○●○●●○","●●●●○●●●","··○●○○○○"],
+     q:{kids:"空きは10か所だよ。きいろの2つ、どっちから打つのがいいと思う？",
+        normal:"空き10マスです。黄色の2候補、どちらから打つのが良いでしょう？",
+        detail:"空きは2・2・1・1・1・1・2マスのエリアです。b1は2マス、h5は1マスのエリアです。"},
+     ok:{kids:"h5は1つの場所だよ。1枚だけ返しても、最後の1手が黒になって、黒43・白21で勝ちだよ！",
+        normal:"h5は1マスのエリアです。1枚だけ返しても最後の1手が黒になり、黒43対白21になります。",
+        detail:"h5は奇数エリアで完全読みの石差+22、最後の1手は黒です。b1は偶数エリアで4枚返しても石差0です。"},
+     ng:{kids:"b1は4枚返せるけど、2つの場所だよ。最後は黒32・白32の引き分けになっちゃう。",
+        normal:"b1は4枚返せますが、2マスのエリアです。最後は黒32対白32の引き分けになります。",
+        detail:"b1は偶数エリアで、完全読みの石差は0です。奇数エリアのh5から打ちましょう。もう一度選びましょう。"},
+     hints:[{kids:"空きの数を数えてみよう",normal:"空きエリアの数を数えましょう",detail:"b1は偶数、h5は奇数のエリアです"},
+            {kids:"右の1つの場所だよ",normal:"右側の1マス、h5です",detail:"正解はh5です"}]}
+  ]
+},
+8:{
+  title:"つめリバーシ",
+  sub:{kids:"空き8か所、最後まで数えちゃおう",normal:"空き8マスの読み切り問題3問",detail:"完全読みで採点。石差と次善との差を見る"},
+  intro:{
+    kids:"最後は全部数えちゃおう。空きは8か所だけ。自由に打って、最後まで読み切ってみよう。相手は一番強い手を打ってくるよ。",
+    normal:"空き8マスからは読み切りです。自由に打って最後まで読み切りましょう。相手は最善手を打ってきます。",
+    detail:"空き8マスの完全読み問題です。相手は最善応手で、最終石差で採点します。負け局面でも、一番負けが少ない手を探す練習になります。"
+  },
+  card:{name:"最後は数える",formal:"詰め・完全読み",
+    text:{kids:"空きが少なくなったら、最後まで数えて打とう。",
+      normal:"空きが少なくなったら、最後まで読んで石差を数える。",
+      detail:"空き8マス程度からは完全読み。石差で手を比べ、次善との差が大きい局面ほど1手が大事です。"}},
+  mission:{kids:"つめ問題をもう一度やって、正解の最初の手を3問とも見つけよう！",
+    normal:"実戦ミッション：詰め問題3問で、最善の最初の手を見つける。",
+    detail:"実戦ミッション：詰め問題3問を読み切り、最善の最初の手を見つける。対局でも空き8マスから石差を数える。"},
+  steps:[
+    {type:"tsume",color:"B",answer:"a3",diff:-2,second:{coord:"a5",diff:-8},final:{B:31,W:33},
+     board:["○○●·○○○·","●○●●○○○●","·○○○●●○●","○○○○○○○●","·○●○○●○●","●●○●●○●●","·○●●●·○●","○○●●●●··"],
+     q:{kids:"黒の番。空きは8か所だよ。最後まで数えて、自由に打ってみよう。",
+        normal:"黒番。空き8マスです。最後まで読んで、自由に打ってください。",
+        detail:"黒番。空き8マスの読み切りです。石差が一番良くなる最初の手を探してください。"},
+     hints:[{kids:"すみが2つ空いてるよ。どっちが大事かな？",normal:"空いた角が2つあります。どちらが大事でしょう？",detail:"a7とh1の角、どちらを先に取るかで石差が変わります"},
+            {kids:"左の辺から攻めてみよう",normal:"左辺から攻めてみましょう",detail:"最善はa3です"}]},
+    {type:"tsume",color:"B",answer:"d8",diff:22,second:{coord:"a8",diff:10},final:{B:43,W:21},
+     board:["·○○○●●●●","·●○○○●●●","·●●○●●○●","●·○●●●○●","·○○●●●○○","●○○●●●○●","○·●○●○○●","·●○·○○○●"],
+     q:{kids:"黒の番。空きは8か所だよ。最後まで数えて、自由に打ってみよう。",
+        normal:"黒番。空き8マスです。最後まで読んで、自由に打ってください。",
+        detail:"黒番。空き8マスの読み切りです。次善との差が大きい問題なので、最初の1手が大事です。"},
+     hints:[{kids:"下の辺を見てみよう",normal:"下辺を見てみましょう",detail:"下辺の空きd8・a8のどちらから打つかで石差が変わります"},
+            {kids:"下の辺の真ん中あたりだよ",normal:"下辺のd8です",detail:"最善はd8です"}]},
+    {type:"tsume",color:"B",answer:"h1",diff:-6,second:{coord:"a3",diff:-12},final:{B:29,W:35},
+     board:["●○●●●●··","●●●●●●○●","·●●●○○○○","○○○○○●○·","●○●●●●○·","●○●○●○○○","··○●○○○○","·○○○○○○○"],
+     q:{kids:"黒の番。空きは8か所だよ。最後まで数えて、自由に打ってみよう。",
+        normal:"黒番。空き8マスです。最後まで読んで、自由に打ってください。",
+        detail:"黒番。空き8マスの読み切りです。負け局面でも、一番負けが少ない手を探してください。"},
+     hints:[{kids:"右上のすみが空いてるよ",normal:"右上の角が空いています",detail:"h1の角を取れるかどうかで石差が変わります"},
+            {kids:"右上のすみだよ",normal:"右上の角h1です",detail:"最善はh1です"}]}
+  ]
 }
 };
 /* 定石体験：黒が学習者、白は自動。理由は検証済みの返し枚数・相手の合法手・開放度に基づく */
@@ -912,6 +1136,7 @@ function boardHTML(board,opts={}){
   for(let y=0;y<8;y++)for(let x=0;x<8;x++){
     const key=x+","+y,stone=board[y][x];
     const cls=["cell"];
+    if(!stone&&opts.regions&&opts.regions.has(key))cls.push("region-"+opts.regions.get(key));
     if(opts.candidates&&opts.candidates.has(key))cls.push("candidate");
     else if(opts.legal&&opts.legal.has(key))cls.push("legal");
     if(opts.advice===key)cls.push("advice");
@@ -976,7 +1201,7 @@ function mistakePanelHTML(){
 /* ================= home ================= */
 function showHome(){
   clearTimers();document.body.classList.remove("compact-board");
-  const cards=[1,2,3,4,5].map(n=>{
+  const cards=[1,2,3,4,5,6,7,8].map(n=>{
     const s=STAGES[n],done=progress.done[n];
     return `<button type="button" class="stage-card" data-stage="${n}">
       <span class="stage-num">Stage<br>${n}</span>
@@ -1045,6 +1270,8 @@ function beginStep(){
   lesson.hintIdx=0;lesson.phase="play";lesson.compareHTML="";lesson.compareRows=null;
   lesson.board=parseBoard(step().board);
   lesson.guide=step().q||COMPARE_TEXT.q;
+  lesson.tsume=step().type==="tsume"?{first:null,done:false,replayIdx:null}:null;
+  lesson.resultHTML="";
   document.body.classList.remove("compact-board");
   renderStep({});
 }
@@ -1059,19 +1286,38 @@ function renderStep(view){
   const cand=st.type==="compare"&&lesson.phase==="play"
     ?new Set(st.candidates.map(c=>{const x="abcdefgh".indexOf(c[0]),y=+c[1]-1;return x+","+y;})):null;
   const showLegal=lesson.phase==="play"&&st.type!=="compare";
+  let regions=null;
+  if(st.showRegions){
+    regions=new Map();
+    for(const cells of emptyRegions(lesson.board))
+      for(const[cx,cy]of cells)regions.set(cx+","+cy,cells.length%2?"odd":"even");
+  }
   app.innerHTML=`${topbarHTML("ホーム")}
     ${guideHTML(`Stage ${lesson.stageNo}「${s.title}」 ${lesson.stepIdx+1}/${s.steps.length}`,guideText,lesson.stepIdx,s.steps.length)}
     <div class="board-zone">${boardHTML(lesson.board,{
-      legal:showLegal?keySet(legal):null,candidates:cand,
+      legal:showLegal?keySet(legal):null,candidates:cand,regions,
       last:view.last,placed:view.placed,flipped:view.flipped,flash:view.flash,
       showCoords:layer!=="kids"})}</div>
+    ${st.showRegions?`<div class="region-legend">
+      <span><span class="swatch odd"></span>${esc(T({kids:"きいろ＝1・3・5この場所",normal:"黄色＝奇数個の空き",detail:"黄色＝奇数個の空きエリア"}))}</span>
+      <span><span class="swatch even"></span>${esc(T({kids:"青＝2・4この場所",normal:"青＝偶数個の空き",detail:"青＝偶数個の空きエリア"}))}</span>
+    </div>`:""}
     ${lesson.compareRows?compareTableHTML(lesson.compareRows):""}
+    ${lesson.resultHTML||""}
     <div class="controls" id="lesson-controls">${lessonControlsHTML()}</div>`;
   bindTopbar(showHome,()=>renderStep(view));
   bindBoard(onLessonTap);
   bindLessonControls();
 }
 function lessonControlsHTML(){
+  if(lesson.phase==="tsumeDone"){
+    const last=lesson.stepIdx>=stage().steps.length-1;
+    return `<button type="button" class="btn" id="tsume-retry-btn">もう一回</button>
+      <button type="button" class="btn" id="tsume-replay-btn">正解手順を再生</button>
+      <button type="button" class="btn primary" id="next-btn">${last?"考え方カードをもらう":"つぎへ"}</button>`;
+  }
+  if(lesson.phase==="replay")
+    return `<button type="button" class="btn" id="tsume-retry-btn">もう一回</button>`;
   if(lesson.phase==="play")
     return `<button type="button" class="btn" id="hint-btn">ヒント</button>`;
   if(lesson.phase==="retry")
@@ -1092,6 +1338,10 @@ function bindLessonControls(){
   });
   const retry=document.getElementById("retry-btn");
   if(retry)retry.addEventListener("click",beginStep);
+  const tsumeRetry=document.getElementById("tsume-retry-btn");
+  if(tsumeRetry)tsumeRetry.addEventListener("click",()=>{clearTimers();beginStep();});
+  const tsumeReplay=document.getElementById("tsume-replay-btn");
+  if(tsumeReplay)tsumeReplay.addEventListener("click",startTsumeReplay);
   const next=document.getElementById("next-btn");
   if(next)next.addEventListener("click",()=>{
     if(lesson.stepIdx>=stage().steps.length-1)finishStage();
@@ -1116,6 +1366,7 @@ function onLessonTap(x,y){
     answerCompare(move);return;
   }
   if(!move){illegalTap();return;}
+  if(st.type==="tsume"){playTsumeMove(move);return;}
   const played=applyMove(lesson.board,move,st.color);
   const flipped=new Set(move.flips.map(([fx,fy])=>fx+","+fy));
   const view={last:moveKey(move),placed:moveKey(move),flipped};
@@ -1141,6 +1392,21 @@ function onLessonTap(x,y){
   renderStep(view);
 }
 function compareTableHTML(rows){
+  const mode=step().compareMode;
+  if(mode==="shape"){
+    return `<div class="compare"><table>
+      <tr><th>手</th><th>できる形</th><th>返す枚数</th><th>${layer==="kids"?"相手の置ける場所":"相手の合法手"}</tr>
+      ${rows.map(r=>`<tr class="${r.good?"good":""}"><td>${r.coord}${r.good?" ◎":""}</td><td>${esc(r.shape||"")}</td><td>${r.flips}枚</td><td>${r.oppLegal}か所</td></tr>`).join("")}
+    </table></div>`;
+  }
+  if(mode==="final"){
+    return `<div class="compare"><table>
+      <tr><th>手</th><th>返す枚数</th><th>最後の石</th><th>最後に打つ人</th></tr>
+      ${rows.map(r=>`<tr class="${r.good?"good":""}"><td>${r.coord}${r.good?" ◎":""}</td><td>${r.flips}枚</td>
+        <td>黒${r.final.B}・白${r.final.W}${layer==="detail"?`（石差${r.diff>0?"+":""}${r.diff}）`:""}</td>
+        <td>${r.last==="B"?"黒":"白"}</td></tr>`).join("")}
+    </table></div>`;
+  }
   const head=layer==="detail"
     ?`<tr><th>手</th><th>返す枚数</th><th>相手の場所</th><th>開放度</th></tr>`
     :`<tr><th>手</th><th>返す枚数</th><th>相手の置ける場所</th></tr>`;
@@ -1154,9 +1420,16 @@ function answerCompare(move){
     const x="abcdefgh".indexOf(c[0]),y=+c[1]-1;
     const m=legalMoves(lesson.board,st.color).find(mm=>mm.x===x&&mm.y===y);
     const after=applyMove(lesson.board,m,st.color);
-    return{coord:c,flips:m.flips.length,
+    const row={coord:c,flips:m.flips.length,
       oppLegal:legalMoves(after,opp(st.color)).length,
-      open:openness(lesson.board,m,st.color),good:c===st.answer};
+      open:openness(lesson.board,m,st.color),good:c===st.answer,
+      shape:st.shapeLabels?st.shapeLabels[c]:""};
+    if(st.compareMode==="final"){
+      const solved=solveExact(after,opp(st.color));
+      row.diff=solved.diff;row.final=solved.final;
+      row.last=lastMoverOf([{color:st.color,coord:c},...solved.line]);
+    }
+    return row;
   });
   lesson.compareRows=rows;
   document.body.classList.add("compact-board");
@@ -1167,12 +1440,133 @@ function answerCompare(move){
   renderStep({last:moveKey(move),placed:moveKey(move),
     flipped:new Set(move.flips.map(([fx,fy])=>fx+","+fy))});
 }
+
+/* ================= tsume (Stage 8 つめリバーシ) ================= */
+/* 黒が学習者、白は完全読みの最善手。最後まで読み切って石差を見る */
+function playTsumeMove(move){
+  const st=step();
+  if(!lesson.tsume.first)lesson.tsume.first=coord(move.x,move.y);
+  lesson.board=applyMove(lesson.board,move,"B");
+  lesson.phase="busy";
+  lesson.guide={kids:"いいね。白の番だよ。",normal:"白の番です。",detail:"白は完全読みの最善手を打ちます。"};
+  const view={last:moveKey(move),placed:moveKey(move),
+    flipped:new Set(move.flips.map(([fx,fy])=>fx+","+fy))};
+  renderStep(view);
+  later(()=>advanceTsume(view),650);
+}
+function advanceTsume(view){
+  if(!lesson||!lesson.tsume)return;
+  const whiteMoves=legalMoves(lesson.board,"W");
+  const blackMoves=legalMoves(lesson.board,"B");
+  if(!whiteMoves.length&&!blackMoves.length){finishTsume();return;}
+  if(!whiteMoves.length){
+    lesson.guide={kids:"白は置ける場所がないのでパスだよ。黒の番だよ。",
+      normal:"白は合法手がないためパスです。黒番です。",
+      detail:"白はパス。黒が続けて打ちます。"};
+    lesson.phase="play";
+    renderStep(view||{});
+    return;
+  }
+  const solved=solveExact(lesson.board,"W");
+  const first=solved.line.find(s=>!s.pass);
+  const move=legalMoves(lesson.board,"W").find(m=>coord(m.x,m.y)===first.coord);
+  lesson.board=applyMove(lesson.board,move,"W");
+  const nextView={last:moveKey(move),placed:moveKey(move),
+    flipped:new Set(move.flips.map(([fx,fy])=>fx+","+fy))};
+  const blackNext=legalMoves(lesson.board,"B");
+  const whiteNext=legalMoves(lesson.board,"W");
+  if(!blackNext.length&&!whiteNext.length){finishTsume(nextView);return;}
+  if(!blackNext.length){
+    lesson.phase="busy";
+    lesson.guide={kids:"黒は置ける場所がないのでパスだよ。白が続けて打つよ。",
+      normal:"黒は合法手がないためパスです。白が続けます。",
+      detail:"黒はパス。白が続けて打ちます。"};
+    renderStep(nextView);
+    later(()=>advanceTsume(nextView),1000);
+    return;
+  }
+  lesson.phase="play";
+  lesson.guide={kids:"黒の番だよ。最後まで数えて打とう。",
+    normal:"黒番です。最後まで読んで打ちましょう。",
+    detail:"黒番。石差を数えて打ちましょう。"};
+  renderStep(nextView);
+}
+function finishTsume(view){
+  const st=step();
+  const c=counts(lesson.board);
+  const diff=c.B-c.W;
+  const correctFirst=lesson.tsume.first===st.answer;
+  lesson.tsume.done=true;
+  lesson.phase="tsumeDone";
+  document.body.classList.add("compact-board");
+  lesson.guide=correctFirst
+    ?{kids:`おわり！黒${c.B}・白${c.W}だよ。最初の手${st.answer}が正解だったね！`,
+      normal:`終局。黒${c.B}対白${c.W}（石差${diff>0?"+":""}${diff}）。最初の手${st.answer}が最善でした。`,
+      detail:`終局。黒${c.B}対白${c.W}、石差${diff>0?"+":""}${diff}。最善は${st.answer}で、次善${st.second.coord}は石差${st.second.diff>0?"+":""}${st.second.diff}です。`}
+    :{kids:`おわり！黒${c.B}・白${c.W}だよ。正解の最初の手は${st.answer}だったよ。もう一回やってみよう。`,
+      normal:`終局。黒${c.B}対白${c.W}（石差${diff>0?"+":""}${diff}）。最善の最初の手は${st.answer}でした。もう一回挑戦できます。`,
+      detail:`終局。黒${c.B}対白${c.W}、石差${diff>0?"+":""}${diff}。最善は${st.answer}（石差${st.diff>0?"+":""}${st.diff}）、次善${st.second.coord}は石差${st.second.diff>0?"+":""}${st.second.diff}です。もう一回挑戦できます。`};
+  const bestLine=solveExact(parseBoard(st.board),"B").line
+    .map(s=>s.pass?`${s.color==="B"?"黒":"白"}パス`:`${s.color==="B"?"黒":"白"}${s.coord}`).join(" → ");
+  lesson.resultHTML=`<div class="review-panel">
+    <span class="type-tag">${esc(T({kids:"正解手順",normal:"正解手順",detail:"最善手順（完全読み）"}))}</span><br>
+    ${esc(bestLine)}<br>
+    ${esc(T({kids:`最後は黒${st.final.B}・白${st.final.W}になるよ。`,
+      normal:`最善を続けると黒${st.final.B}対白${st.final.W}（石差${st.diff>0?"+":""}${st.diff}）になります。`,
+      detail:`最善手順の最終石差は${st.diff>0?"+":""}${st.diff}（黒${st.final.B}対白${st.final.W}）です。`}))}
+  </div>`;
+  renderStep(view||{});
+}
+function startTsumeReplay(){
+  clearTimers();
+  const st=step();
+  lesson.board=parseBoard(st.board);
+  lesson.phase="replay";
+  lesson.resultHTML="";
+  lesson.tsume.replayIdx=0;
+  lesson.guide={kids:"正解手順を再生するよ。見ててね。",
+    normal:"正解手順を再生します。",
+    detail:"最善手順を再生します。"};
+  renderStep({});
+  later(advanceTsumeReplay,900);
+}
+function advanceTsumeReplay(){
+  if(!lesson||lesson.phase!=="replay")return;
+  const st=step();
+  const line=solveExact(parseBoard(st.board),"B").line;
+  if(lesson.tsume.replayIdx>=line.length){
+    lesson.phase="tsumeDone";
+    lesson.guide={kids:`再生おわり。黒${st.final.B}・白${st.final.W}だよ。`,
+      normal:`再生終了。黒${st.final.B}対白${st.final.W}です。`,
+      detail:`再生終了。石差${st.diff>0?"+":""}${st.diff}（黒${st.final.B}対白${st.final.W}）です。`};
+    renderStep({});
+    return;
+  }
+  const s=line[lesson.tsume.replayIdx++];
+  if(s.pass){
+    lesson.guide={kids:`${s.color==="B"?"黒":"白"}はパスだよ。`,
+      normal:`${s.color==="B"?"黒":"白"}はパスです。`,
+      detail:`${s.color==="B"?"黒":"白"}は合法手がなくパスです。`};
+    renderStep({});
+    later(advanceTsumeReplay,1100);
+    return;
+  }
+  const move=legalMoves(lesson.board,s.color).find(m=>coord(m.x,m.y)===s.coord);
+  if(!move)return;
+  lesson.board=applyMove(lesson.board,move,s.color);
+  lesson.guide={kids:`${s.color==="B"?"黒":"白"}が${s.coord}に置くよ。`,
+    normal:`${s.color==="B"?"黒":"白"}${s.coord}です。`,
+    detail:`${s.color==="B"?"黒":"白"}${s.coord}（最善手順）です。`};
+  renderStep({last:moveKey(move),placed:moveKey(move),
+    flipped:new Set(move.flips.map(([fx,fy])=>fx+","+fy))});
+  later(advanceTsumeReplay,1100);
+}
 function finishStage(){
   const s=stage();
   progress.done[lesson.stageNo]=true;saveProgress();
   document.body.classList.remove("compact-board");
   lesson.guide=s.mission;
-  const nextStage=lesson.stageNo<5?lesson.stageNo+1:null;
+  const nextStage=lesson.stageNo<8?lesson.stageNo+1:null;
   app.innerHTML=`${topbarHTML("ホーム")}
     ${guideHTML(`Stage ${lesson.stageNo}「${s.title}」クリア！`,T(s.mission),s.steps.length,s.steps.length)}
     <div class="thought-card">
@@ -1182,13 +1576,14 @@ function finishStage(){
       ${layer==="detail"?`<p class="formal">正式用語：${esc(s.card.formal)}</p>`:""}
     </div>
     <div class="controls">
-      <button type="button" class="btn primary" id="mission-btn">たいきょくで試す</button>
+      <button type="button" class="btn primary" id="mission-btn">${lesson.stageNo===8?"つめ問題をもう一度":"たいきょくで試す"}</button>
       ${nextStage?`<button type="button" class="btn" id="next-stage-btn">Stage ${nextStage}へ</button>`:""}
       <button type="button" class="btn" id="home-btn">ホーム</button>
     </div>`;
   bindTopbar(showHome,finishStage);
   document.getElementById("mission-btn").addEventListener("click",()=>{
-    showGameSetup(lesson.stageNo===3?"greedy":lesson.stageNo===4?"center":null);
+    if(lesson.stageNo===8){startStage(8);return;}
+    showGameSetup(lesson.stageNo===3?"greedy":lesson.stageNo===6?"corner":"center");
   });
   const ns=document.getElementById("next-stage-btn");
   if(ns)ns.addEventListener("click",()=>startStage(nextStage));
