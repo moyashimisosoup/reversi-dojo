@@ -225,6 +225,59 @@ body.compact-board{--board-size:min(94vw,520px,calc(100dvh - 440px))}
 .score .mini-stone{width:22px;height:22px}
 .score small{font-size:.75rem;color:var(--sub);font-weight:800}
 
+/* ---------- review / mistake types ---------- */
+.mistake-panel{
+  margin-top:16px;background:var(--panel);border:2px solid var(--line);
+  border-radius:20px;padding:16px;box-shadow:var(--shadow);
+}
+.mistake-panel h2{margin:0 0 4px;font-size:1.15rem;font-family:"Zen Maru Gothic",sans-serif}
+.mistake-panel p{margin:0;color:var(--sub);font-weight:700;line-height:1.65;font-size:.92rem}
+.mistake-counts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.mistake-count{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:var(--panel2);border:2px solid var(--line);border-radius:14px;
+  padding:8px 12px;font-weight:800;font-size:.9rem;
+}
+.mistake-count b{font-size:1.1rem;color:var(--accent)}
+.mistake-count.top{border-color:var(--gold)}
+.mistake-panel .controls{justify-content:flex-start;margin-top:14px}
+.review-panel{
+  margin:14px auto 0;max-width:520px;background:var(--panel);border:2px solid var(--line);
+  border-radius:16px;padding:12px 16px;box-shadow:var(--shadow);font-weight:700;line-height:1.7;
+}
+.review-panel .type-tag{color:var(--accent);font-weight:900}
+.review-list{margin:14px auto 0;max-width:520px;background:var(--panel);border:2px solid var(--line);
+  border-radius:16px;padding:10px 14px;box-shadow:var(--shadow)}
+.review-list h3{margin:4px 0 8px;font-size:1rem}
+.review-list table{width:100%;border-collapse:collapse;font-weight:700;font-size:.9rem}
+.review-list th,.review-list td{padding:5px 6px;text-align:center;border-bottom:1px solid var(--line)}
+.review-list tr:last-child td{border-bottom:0}
+.review-list th{color:var(--sub);font-size:.82rem}
+.review-list td:first-child,.review-list th:first-child{text-align:left}
+.review-list tr.worst td{color:var(--accent);font-weight:900}
+.bad-list{display:grid;gap:10px;margin:14px auto 0;max-width:520px}
+.bad-item{
+  display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;
+  background:var(--panel);border:2px solid var(--line);border-radius:16px;
+  padding:12px 14px;box-shadow:var(--shadow);color:var(--ink);font-weight:700;line-height:1.65;
+}
+.bad-item:active{transform:translateY(1px)}
+.bad-rank{
+  flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  background:var(--accent);color:var(--accent-ink);font-weight:900;
+}
+.bad-body{flex:1;min-width:0}
+.bad-body b{display:block}
+.bad-body .type-tag{color:var(--accent);font-weight:900;display:block;font-size:.88rem}
+.bad-body .bad-reason{display:block;color:var(--sub);font-size:.92rem}
+.bad-go{flex:none;color:var(--accent);font-weight:900;white-space:nowrap}
+.course-list{display:grid;gap:14px;margin-top:16px}
+.reason-panel{
+  margin:14px auto 0;max-width:520px;background:var(--panel);border:2px solid var(--gold);
+  border-radius:16px;padding:10px 16px;box-shadow:var(--shadow);font-weight:700;line-height:1.7;
+}
+.reason-panel .type-tag{color:var(--accent);font-weight:900}
+
 /* ---------- blunder guard modal ---------- */
 .modal-back{
   position:fixed;inset:0;background:rgba(10,20,15,.55);z-index:20;
@@ -313,13 +366,13 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 /* 学年別漢字配当表に基づく配当学年（アプリ内で使う漢字のみ収録。
    配列の index+1 が学年。7 = 中学校以降・表外で、小6でもふりがなが付く） */
 const KANJI_GRADES=[
-  "一右下空見左字手出小上人正石先大中二入白力学年文",
-  "引何家画回外角間強形言原後語交合黄黒今作止思弱少場色心数切前多直通点同道読内売番分歩方明門用理考星広自教",
-  "悪安央開階起局始持式実取終集所勝身真深全相想族打対代第題定度動表負物返放面問由予葉漢決",
-  "以覚機共好候最残試種初説戦選側置低得敗付夫別辺変法末無良例連続告印差士失",
+  "一右下空見左字手出小上人正石先大中二入白力学年文目口",
+  "引何家画回外角間強形言原後語交合黄黒今作止思弱少場色心数切前多直通点同道読内売番分歩方明門用理考星広自教記近牛線丸体",
+  "悪安央開階起局始持式実取終集所勝身真深全相想族打対代第題定度動表負物返放面問由予葉漢決次部練習暗",
+  "以覚機共好候最残試種初説戦選側置低得敗付夫別辺変法末無良例連続告印差士失型録完成順位",
   "価解確禁険減個再示序接設則損断判比評保増質応余",
-  "沿割危収視探段値認補宝枚優欲論善",
-  "丈伸偶戻扱挑斜替狙献癖盤端緒罠詰貪践較逃違避隣渡裕含絞"
+  "沿割危収視探段値認補宝枚優欲論善覧",
+  "丈伸偶戻扱挑斜替狙献癖盤端緒罠詰貪践較逃違避隣渡裕含絞押兎"
 ];
 const KANJI_GRADE={};
 KANJI_GRADES.forEach((s,i)=>{for(const ch of s)KANJI_GRADE[ch]=i+1;});
@@ -356,7 +409,7 @@ const WORD_READINGS={
   "先手":"せん|て","後手":"ご|て","黒番":"くろ|ばん","白番":"しろ|ばん",
   "引き分け":"ひ|わ","漢字":"かん|じ","献上":"けん|じょう",
   "減ら":"へ","実質":"じっ|しつ","連続":"れん|ぞく","中盤":"ちゅう|ばん","中心":"ちゅう|しん",
-  "予告":"よ|こく","応手":"おう|しゅ","盤面":"ばん|めん","星印":"ほし|じるし","余裕手":"よ|ゆう|しゅ","自分":"じ|ぶん","同士":"どう|し","損失":"そん|しつ","含む":"ふく"
+  "予告":"よ|こく","応手":"おう|しゅ","盤面":"ばん|めん","星印":"ほし|じるし","余裕手":"よ|ゆう|しゅ","自分":"じ|ぶん","同士":"どう|し","損失":"そん|しつ","含む":"ふく","判定":"はん|てい","一覧":"いち|らん","記録":"き|ろく","練習":"れん|しゅう","解け":"と","悪く":"わる","一番":"いち|ばん","目安":"め|やす","回数":"かい|すう","全部":"ぜん|ぶ","多い":"おお","角献上":"かく|けん|じょう","角":"かど","比べ":"くら","保て":"たも","終わ":"お","兎定石":"うさぎ|じょう|せき","牛定石":"うし|じょう|せき","完成":"かん|せい","入り口":"い|ぐち","丸暗記":"まる|あん|き","順番":"じゅん|ばん","順位":"じゅん|い","負け":"ま","勝っ":"か","勝ち":"か","外れ":"はず","自動":"じ|どう"
 };
 /* 単漢字の読み（語彙辞書に当たらない場合の既定） */
 const KANJI_READING={
@@ -378,7 +431,7 @@ const KANJI_READING={
   考:"かんが",良:"よ",色:"いろ",葉:"ば",表:"ひょう",補:"ほ",見:"み",視:"し",覚:"おぼ",角:"かく",
   解:"かい",言:"こと",設:"せっ",評:"ひょう",試:"ため",詰:"つ",認:"にん",語:"ご",説:"せつ",読:"よ",
   論:"ろん",負:"ま",貪:"どん",起:"き",践:"せん",身:"み",較:"かく",辺:"へん",返:"かえ",逃:"に",星:"ほし",印:"しるし",渡:"わた",差:"さ",広:"ひろ",決:"き",教:"おし",文:"ぶん",自:"じ",善:"ぜん",絞:"しぼ",
-  通:"とお",道:"みち",違:"ちが",選:"えら",避:"よ",門:"もん",開:"ひら",間:"ま",険:"けん",階:"かい",
+  通:"とお",道:"みち",目:"め",記:"き",近:"ちか",次:"つぎ",部:"ぶ",練:"れん",習:"しゅう",型:"かた",録:"ろく",覧:"らん",押:"お",口:"くち",牛:"うし",線:"せん",丸:"まる",体:"からだ",暗:"あん",完:"かん",成:"せい",順:"じゅん",位:"い",兎:"うさぎ",違:"ちが",選:"えら",避:"よ",門:"もん",開:"ひら",間:"ま",険:"けん",階:"かい",
   隣:"となり",集:"あつ",面:"めん",題:"だい",黄:"き",黒:"くろ",漢:"かん",学:"がく",年:"ねん"
 };
 const isKanji=ch=>ch>="一"&&ch<="鿿";
@@ -564,6 +617,52 @@ const STAGES={
      hints:[{kids:"相手の置ける場所が少なくなる方を選んでね",normal:"打ったあと、相手の合法手が少なくなる方です",detail:"相手の合法手を1か所にできる手があります"},
             {kids:"上の辺の方がいいんだよ",normal:"上の辺のe1が正解です",detail:"正解はe1。相手の合法手が1か所になります"}]}
   ]
+},
+5:{
+  title:"定石で練習",
+  sub:{kids:"定石をなぞって、途中から自由に打とう",normal:"案内つき定石→途中から自由対局",detail:"案内つき（兎・牛ともe3まで）→アドバイス付き自由対局（まん中マン）"},
+  intro:{
+    kids:"まずきいろの場所をなぞるよ。途中からは自由に打てるよ。理由も一緒に読もう。",
+    normal:"まず定石の手だけをなぞり、途中（e3の後）から自由対局に移ります。1手ごとに理由を読みましょう。",
+    detail:"案内つきでe3まで打ち、その後はアドバイス付き自由対局（相手はまん中マン）です。定石を外れても責めず、考え方を1文添えます。丸暗記ではなく考え方で覚えます。"
+  },
+  card:{name:"決まった形",formal:"定石",
+    text:{kids:"形をなぞると、理由が見えてくるよ。",normal:"定石は考え方の集まり。理由で覚える。",detail:"定石は序盤の考え方の集まりです。相手が外れたら、考え方に戻って判断します。"}},
+  mission:{kids:"たいきょくで、最初の手を同じ場所に置いてみよう。相手が違う手を打っても大丈夫だよ。",
+    normal:"実戦ミッション：対局でf5から始めてみる。相手が定石を外れたら考え方で判断する。",
+    detail:"実戦ミッション：対局でf5から始め、相手が定石を外れた局面では開放度と機動力で判断する。"},
+  steps:[]
+}
+};
+/* 定石体験：黒が学習者、白は自動。理由は検証済みの返し枚数・相手の合法手・開放度に基づく */
+const JOSEKI_GUIDED=5; // 兎・牛ともe3まで案内つき、その後は自由対局
+const JOSEKI_COURSES={
+rabbit:{
+  name:"兎定石→ローズ",
+  sub:{kids:"ななめの線を作って、途中から自由だよ",normal:"f5 d6 c5 f4 e3（案内）→自由対局",detail:"兎定石e3まで案内、その後は自由対局。ローズの続きは外れたときの目安に使います"},
+  moves:[
+    {coord:"f5",tag:"たくさん取るな",reason:{kids:"1枚だけ返して、相手の置ける場所を3か所に減らすよ。",normal:"f5は1枚だけ返し、相手の合法手を3か所に減らします。",detail:"f5（考え方：たくさん取るな）。返し1枚・相手の合法手3か所・開放度4。序盤の入り口です。"}},
+    {coord:"d6",tag:"たくさん取るな",reason:{kids:"相手も1枚だけ返してきたよ。まん中をねらってるね。",normal:"白d6も1枚だけ返し、中央に集まってきます。",detail:"白d6。返し1枚・相手（黒）の合法手5か所・開放度4。"}},
+    {coord:"c5",tag:"たくさん取るな",reason:{kids:"1枚だけ返して、横の線を作るよ。",normal:"c5は1枚だけ返し、横の線を伸ばします。",detail:"c5。返し1枚・相手の合法手4か所・開放度3。"}},
+    {coord:"f4",tag:"たくさん取るな",reason:{kids:"相手は2枚返してきたよ。まだ大丈夫、形を続けよう。",normal:"白f4は2枚返します。石数より形を続けます。",detail:"白f4。返し2枚・相手（黒）の合法手5か所・開放度5。石数で判断しません。"}},
+    {coord:"e3",tag:"たくさん取るな",reason:{kids:"1枚だけ返して、ななめの線を作るよ。兎定石の形だね。",normal:"e3は1枚だけ返し、斜めの線を作ります。兎定石の形です。",detail:"e3。返し1枚・開放度3。相手の合法手は11か所に増えますが、斜めの形と次の狙いを作る手です。"}},
+    {coord:"c6",tag:"たくさん取るな",reason:{kids:"相手は1枚だけ返したよ。ここからローズの形に入るよ。",normal:"白c6は1枚だけ返します。ここからローズに入ります。",detail:"白c6。返し1枚・相手（黒）の合法手9か所・開放度2。ローズの入り口です。"}},
+    {coord:"d3",tag:"たくさん取るな",reason:{kids:"1枚だけ返して、相手に場所をあげにくい手だよ。",normal:"d3は1枚だけ返し、開放度1で相手に場所をあげにくい手です。",detail:"d3（考え方：たくさん取るな）。返し1枚・相手の合法手9か所・開放度1。"}},
+    {coord:"f6",tag:"たくさん取るな",reason:{kids:"相手も1枚だけ返して、形を続けてくるよ。",normal:"白f6も1枚だけ返し、形を続けます。",detail:"白f6。返し1枚・相手（黒）の合法手9か所・開放度4。"}},
+    {coord:"e6",tag:"たくさん取るな",reason:{kids:"1枚だけ返して、返した石のまわりは全部うまってるよ。すごい手だね。",normal:"e6は1枚だけ返し、開放度0の中割りです。",detail:"e6（考え方：たくさん取るな）。返し1枚・相手の合法手9か所・開放度0。返した石に接する空きマスがありません。"}},
+    {coord:"d7",tag:"たくさん取るな",reason:{kids:"相手が1枚返して、ローズの形が完成したよ。",normal:"白d7でローズの形が完成します。",detail:"白d7。返し1枚・相手（黒）の合法手9か所・開放度2。ローズ完成形です。"}}
+  ]
+},
+cow:{
+  name:"牛定石",
+  sub:{kids:"相手の場所を2か所に減らす形。途中から自由だよ",normal:"f5 f6 e6 f4 e3（案内）→自由対局",detail:"牛定石e3まで案内、その後は自由対局"},
+  moves:[
+    {coord:"f5",tag:"たくさん取るな",reason:{kids:"1枚だけ返して、相手の置ける場所を3か所に減らすよ。",normal:"f5は1枚だけ返し、相手の合法手を3か所に減らします。",detail:"f5（考え方：たくさん取るな）。返し1枚・相手の合法手3か所・開放度4。序盤の入り口です。"}},
+    {coord:"f6",tag:"たくさん取るな",reason:{kids:"相手は1枚だけ返して、辺の近くに置いてきたよ。",normal:"白f6は1枚だけ返し、辺の近くに置きます。",detail:"白f6。返し1枚・相手（黒）の合法手4か所・開放度3。"}},
+    {coord:"e6",tag:"相手の場所を減らせ",reason:{kids:"1枚だけ返して、相手の置ける場所を2か所に減らすよ。",normal:"e6は1枚だけ返し、相手の合法手を2か所に減らします。",detail:"e6（考え方：相手の場所を減らせ）。返し1枚・相手の合法手2か所・開放度2。"}},
+    {coord:"f4",tag:"たくさん取るな",reason:{kids:"相手は2枚返したけど、置ける場所がたくさん増えたよ。",normal:"白f4は2枚返しますが、開放度が高く黒の場所が増えます。",detail:"白f4。返し2枚・相手（黒）の合法手9か所・開放度6。たくさん返す手の弱さが見えます。"}},
+    {coord:"e3",tag:"たくさん取るな",reason:{kids:"1枚だけ返して、牛定石の形が完成したよ。",normal:"e3は1枚だけ返し、牛定石の形が完成します。",detail:"e3。返し1枚・相手（白）の合法手6か所・開放度2。牛定石の完成形です。"}}
+  ]
 }
 };
 const COMPARE_TEXT={
@@ -671,16 +770,56 @@ function bindBoard(onTap){
 const moveKey=m=>m.x+","+m.y;
 const keySet=ms=>new Set(ms.map(moveKey));
 
+/* ================= mistake types (review) ================= */
+const MISTAKE_TYPES=[
+  {key:"cornerGive",label:"角献上",stage:2},
+  {key:"overTake",label:"取りすぎ",stage:3},
+  {key:"oppPlace",label:"相手の場所を増やした",stage:4},
+  {key:"missedCorner",label:"角の取り逃がし",stage:1}
+];
+function mistakeCounts(){
+  const m=(progress.mistakes&&typeof progress.mistakes==="object")?progress.mistakes:{};
+  const out={};
+  for(const t of MISTAKE_TYPES)out[t.key]=Number.isFinite(m[t.key])&&m[t.key]>0?Math.floor(m[t.key]):0;
+  return out;
+}
+function topMistakeType(){
+  const counts=mistakeCounts();
+  let top=null;
+  for(const t of MISTAKE_TYPES)if(counts[t.key]>0&&(!top||counts[t.key]>counts[top.key]))top=t;
+  return top;
+}
+function mistakePanelHTML(){
+  const counts=mistakeCounts();
+  const total=MISTAKE_TYPES.reduce((a,t)=>a+counts[t.key],0);
+  const top=topMistakeType();
+  const text=total===0
+    ?T({kids:"まだ記録がないよ。対局が終わったら「ふりかえり」を押してみよう。",
+        normal:"まだ記録がありません。対局後に「ふりかえり」を押すと、ここに記録されます。",
+        detail:"記録はまだありません。終局後のふりかえりで、一番もったいなかった手の型を記録します。"})
+    :T({kids:`自分の記録だよ。一番多いのは「${top.label}」。おすすめの練習をやってみよう。`,
+        normal:`自分の対局の記録です。一番多い型は「${top.label}」です。`,
+        detail:`前の自分の記録とだけ比べます。一番多い型は「${top.label}」で、おすすめのStageです。`});
+  return `<section class="mistake-panel" aria-label="ミスの型">
+    <h2>ミスの型</h2><p>${esc(text)}</p>
+    <div class="mistake-counts">${MISTAKE_TYPES.map(t=>
+      `<div class="mistake-count${top&&top.key===t.key?" top":""}"><span>${esc(t.label)}</span><b>${counts[t.key]}回</b></div>`).join("")}</div>
+    ${top?`<div class="controls"><button type="button" class="btn primary" id="mistake-lesson-btn">おすすめ：Stage ${top.stage}「${esc(STAGES[top.stage].title)}」</button></div>`:""}
+  </section>`;
+}
+
 /* ================= home ================= */
 function showHome(){
   clearTimers();document.body.classList.remove("compact-board");
-  const cards=[1,2,3,4].map(n=>{
+  const cards=[1,2,3,4,5].map(n=>{
     const s=STAGES[n],done=progress.done[n];
     return `<button type="button" class="stage-card" data-stage="${n}">
       <span class="stage-num">Stage<br>${n}</span>
       <span><h2>${esc(s.title)}</h2><p data-sub="${n}">${esc(T(s.sub))}</p></span>
       <span class="meta">${done?`<span class="stamp">できた！</span><span class="card-name">カード「${esc(s.card.name)}」</span>`
-        :`<span class="stamp todo">まだ</span>`}</span>
+        :n===5&&progress.joseki&&(progress.joseki.rabbit||progress.joseki.cow)
+          ?`<span class="stamp todo">1/2コース</span>`
+          :`<span class="stamp todo">まだ</span>`}</span>
     </button>`;
   }).join("");
   app.innerHTML=`
@@ -699,18 +838,22 @@ function showHome(){
         <span class="meta"><span class="stamp todo">あそぶ</span></span>
       </button>
     </div>
+    ${mistakePanelHTML()}
     <p class="home-note" id="home-note">${esc(T({kids:"よみかたは上のボタンで変えられるよ。おうちの人と一緒に読んでもOK。",
       normal:"「よみかた」で説明の深さを切り替えられます。問題と盤は同じです。",
       detail:"説明レイヤーはこども／ふつう／くわしくの3段階。局面・正解は共通で、言葉と数値だけが変わります。"}))}</p>`;
   bindTopbar(null,showHome);
   document.querySelectorAll("[data-stage]").forEach(b=>b.addEventListener("click",()=>startStage(+b.dataset.stage)));
   document.getElementById("go-game").addEventListener("click",()=>showGameSetup());
+  const ml=document.getElementById("mistake-lesson-btn");
+  if(ml)ml.addEventListener("click",()=>startStage(topMistakeType().stage));
 }
 
 /* ================= lessons ================= */
 let lesson=null; // {stageNo, stepIdx, board, phase, hintIdx, guide:{...}, compareHTML}
 function startStage(n){
   clearTimers();
+  if(n===5){showJosekiSelect();return;}
   lesson={stageNo:n,stepIdx:0,hintIdx:0,phase:"intro"};
   renderLessonIntro();
 }
@@ -858,7 +1001,7 @@ function finishStage(){
   progress.done[lesson.stageNo]=true;saveProgress();
   document.body.classList.remove("compact-board");
   lesson.guide=s.mission;
-  const nextStage=lesson.stageNo<4?lesson.stageNo+1:null;
+  const nextStage=lesson.stageNo<5?lesson.stageNo+1:null;
   app.innerHTML=`${topbarHTML("ホーム")}
     ${guideHTML(`Stage ${lesson.stageNo}「${s.title}」クリア！`,T(s.mission),s.steps.length,s.steps.length)}
     <div class="thought-card">
@@ -879,6 +1022,169 @@ function finishStage(){
   const ns=document.getElementById("next-stage-btn");
   if(ns)ns.addEventListener("click",()=>startStage(nextStage));
   document.getElementById("home-btn").addEventListener("click",showHome);
+}
+
+/* ================= joseki (Stage 5 定石体験) ================= */
+let joseki=null;
+function josekiProgress(){
+  const j=(progress.joseki&&typeof progress.joseki==="object")?progress.joseki:{};
+  return{rabbit:!!j.rabbit,cow:!!j.cow};
+}
+function showJosekiSelect(){
+  clearTimers();document.body.classList.remove("compact-board");
+  const s=STAGES[5],done=josekiProgress();
+  const cards=Object.keys(JOSEKI_COURSES).map(key=>{
+    const c=JOSEKI_COURSES[key];
+    return `<button type="button" class="stage-card" data-course="${key}">
+      <span class="stage-num">${key==="rabbit"?"兎":"牛"}</span>
+      <span><h2>${esc(c.name)}</h2><p>${esc(T(c.sub))}</p></span>
+      <span class="meta">${done[key]?`<span class="stamp">できた！</span>`:`<span class="stamp todo">まだ</span>`}</span>
+    </button>`;
+  }).join("");
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML(`Stage 5「${s.title}」`,T(s.intro),0,0,"static")}
+    <div class="course-list">${cards}</div>`;
+  bindTopbar(showHome,showJosekiSelect);
+  document.querySelectorAll("[data-course]").forEach(b=>
+    b.addEventListener("click",()=>startJosekiCourse(b.dataset.course)));
+}
+function startJosekiCourse(key){
+  clearTimers();
+  document.body.classList.add("compact-board");
+  joseki={key,idx:0,board:initialBoard(0),phase:"play",reasonIdx:0,view:{},
+    guide:josekiPlayGuide(JOSEKI_COURSES[key].moves[0])};
+  renderJoseki({});
+}
+function josekiPlayGuide(move){
+  return{kids:"黒の番だよ。きいろの場所に置いてみよう。",
+    normal:"黒番です。黄色のマスだけ置けます。",
+    detail:`黒番。定石の手${move.coord}だけ置けます。`};
+}
+function renderJoseki(view){
+  joseki.view=view;
+  const course=JOSEKI_COURSES[joseki.key];
+  const move=course.moves[joseki.idx];
+  const reasonMove=course.moves[joseki.reasonIdx];
+  const cand=joseki.phase==="play"&&move
+    ?new Set([("abcdefgh".indexOf(move.coord[0]))+","+(+move.coord[1]-1)]):null;
+  const shownIdx=Math.min(joseki.idx+1,JOSEKI_GUIDED);
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML(`Stage 5「定石で練習」${course.name} ${shownIdx}/${JOSEKI_GUIDED}`,T(joseki.guide),joseki.idx,JOSEKI_GUIDED)}
+    <div class="board-zone">${boardHTML(joseki.board,{
+      candidates:cand,last:view.last,placed:view.placed,flipped:view.flipped,
+      showCoords:layer!=="kids"})}</div>
+    <div class="reason-panel"><span class="type-tag">考え方「${esc(reasonMove.tag)}」</span><br>${esc(T(reasonMove.reason))}</div>
+    <div class="controls">
+      <button type="button" class="btn" id="joseki-restart-btn">最初から</button>
+      <button type="button" class="btn" id="joseki-select-btn">コースを変える</button>
+    </div>`;
+  bindTopbar(showHome,()=>renderJoseki(joseki.view));
+  bindBoard(onJosekiTap);
+  document.getElementById("joseki-restart-btn").addEventListener("click",()=>startJosekiCourse(joseki.key));
+  document.getElementById("joseki-select-btn").addEventListener("click",showJosekiSelect);
+}
+function onJosekiTap(x,y){
+  if(!joseki||joseki.phase!=="play")return;
+  const course=JOSEKI_COURSES[joseki.key];
+  const move=course.moves[joseki.idx];
+  if(coord(x,y)!==move.coord){
+    joseki.guide={kids:"そこは置けないよ。きいろの場所に置いてみよう。",
+      normal:"そこは置けません。黄色のマスに置いてください。",
+      detail:`定石の手は${move.coord}です。黄色のマスだけ置けます。`};
+    renderJoseki(joseki.view);
+    return;
+  }
+  const legal=legalMoves(joseki.board,"B").find(m=>m.x===x&&m.y===y);
+  if(!legal)return;
+  joseki.board=applyMove(joseki.board,legal,"B");
+  joseki.reasonIdx=joseki.idx;
+  joseki.idx++;
+  joseki.phase="busy";
+  const view={last:moveKey(legal),placed:moveKey(legal),
+    flipped:new Set(legal.flips.map(([fx,fy])=>fx+","+fy))};
+  if(joseki.idx>=JOSEKI_GUIDED){
+    joseki.guide={kids:"いいね！案内はここまでだよ。",normal:"いい手です。案内はここまでです。",detail:"案内つきはe3までです。ここからは自由対局に移ります。"};
+    renderJoseki(view);
+    later(finishJosekiCourse,1000);
+    return;
+  }
+  joseki.guide={kids:"いいね！相手の番だよ。",normal:"いい手です。相手の手です。",detail:"白の手が自動で打たれます。"};
+  renderJoseki(view);
+  later(()=>{
+    if(!joseki)return;
+    const oppMoveData=course.moves[joseki.idx];
+    const ox="abcdefgh".indexOf(oppMoveData.coord[0]),oy=+oppMoveData.coord[1]-1;
+    const oppMove=legalMoves(joseki.board,"W").find(m=>m.x===ox&&m.y===oy);
+    if(!oppMove)return;
+    joseki.board=applyMove(joseki.board,oppMove,"W");
+    joseki.reasonIdx=joseki.idx;
+    joseki.idx++;
+    joseki.guide={kids:"相手はここに置いたよ。",
+      normal:`白${oppMoveData.coord}です。`,
+      detail:`白${oppMoveData.coord}を自動で打ちました。`};
+    renderJoseki({last:moveKey(oppMove),placed:moveKey(oppMove),
+      flipped:new Set(oppMove.flips.map(([fx,fy])=>fx+","+fy))});
+    later(()=>{
+      if(!joseki)return;
+      if(joseki.idx>=JOSEKI_GUIDED){finishJosekiCourse();return;}
+      joseki.phase="play";
+      joseki.guide=josekiPlayGuide(course.moves[joseki.idx]);
+      renderJoseki(joseki.view);
+    },1400);
+  },850);
+}
+function finishJosekiCourse(){
+  clearTimers();
+  const course=JOSEKI_COURSES[joseki.key];
+  const s=STAGES[5];
+  progress.joseki=josekiProgress();
+  progress.joseki[joseki.key]=true;
+  if(progress.joseki.rabbit&&progress.joseki.cow)progress.done[5]=true;
+  saveProgress();
+  const otherKey=joseki.key==="rabbit"?"cow":"rabbit";
+  const finalMove=course.moves[JOSEKI_GUIDED-1];
+  document.body.classList.add("compact-board");
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML(`Stage 5「${s.title}」${course.name}`,
+      T({kids:"案内はここまで。ここからは自由に打てるよ。おすすめ★を見ながら、まん中マンと対局しよう。",
+        normal:"案内はここまでです。ここからは自由対局です。アドバイス付きで、相手はまん中マンです。",
+        detail:"案内つきはe3までです。ここからはアドバイス付き自由対局（相手はまん中マン）で、定石を外れても考え方を1文添えます。終局後はふりかえりに接続します。"})+" "+T(finalMove.reason),
+      JOSEKI_GUIDED,JOSEKI_GUIDED)}
+    <div class="board-zone">${boardHTML(joseki.board,{showCoords:layer!=="kids"})}</div>
+    <div class="thought-card">
+      <div class="label">考え方カード</div>
+      <h2>${esc(s.card.name)}</h2>
+      <p>${esc(T(s.card.text))}</p>
+      ${layer==="detail"?`<p class="formal">正式用語：${esc(s.card.formal)}</p>`:""}
+    </div>
+    <div class="controls">
+      <button type="button" class="btn primary" id="joseki-free-btn">自由対局スタート</button>
+      <button type="button" class="btn" id="joseki-other-btn">${esc(JOSEKI_COURSES[otherKey].name)}へ</button>
+      <button type="button" class="btn" id="joseki-select-btn">コース選択</button>
+      <button type="button" class="btn" id="joseki-home-btn">ホーム</button>
+    </div>`;
+  bindTopbar(showHome,finishJosekiCourse);
+  document.getElementById("joseki-free-btn").addEventListener("click",startJosekiFree);
+  document.getElementById("joseki-other-btn").addEventListener("click",()=>startJosekiCourse(otherKey));
+  document.getElementById("joseki-select-btn").addEventListener("click",showJosekiSelect);
+  document.getElementById("joseki-home-btn").addEventListener("click",showHome);
+}
+function startJosekiFree(){
+  clearTimers();
+  document.body.classList.remove("compact-board");
+  const course=JOSEKI_COURSES[joseki.key];
+  game={sel:{ai:"center",human:"B",handicap:0,guard:true,advice:true},
+    board:joseki.board,turn:"W",history:[],record:[],plyOffset:JOSEKI_GUIDED,
+    reviewCounted:false,reviewCountedTypes:[],reviewAnalysis:null,
+    josekiCourse:joseki.key,deviationNote:null,
+    josekiLine:joseki.idx<course.moves.length
+      ?{course:joseki.key,idx:joseki.idx,active:true}:null,
+    over:false,busy:false,notice:null,flash:null,
+    guide:{kids:"ここからは自由だよ。まん中マンの番から始まるよ。",
+      normal:"ここからは自由対局です。まん中マンの番から始まります。",
+      detail:"自由対局開始。白（まん中マン）の番で、黒番ではアドバイスを表示します。"}};
+  renderGame({});
+  maybeAI();
 }
 
 /* ================= game ================= */
@@ -939,7 +1245,7 @@ function initialBoard(handicap){
 }
 function startGame(sel){
   clearTimers();
-  game={sel,board:initialBoard(sel.handicap),turn:"B",history:[],over:false,busy:false,notice:null,flash:null,
+  game={sel,board:initialBoard(sel.handicap),turn:"B",history:[],record:[],plyOffset:0,reviewCounted:false,reviewCountedTypes:[],reviewAnalysis:null,josekiCourse:null,josekiLine:null,deviationNote:null,over:false,busy:false,notice:null,flash:null,
     guide:{kids:"黒の番だよ。点のある場所に置けるよ。",normal:"黒番です。点の場所に打てます。",detail:"黒番。合法手を点で表示しています。"}};
   renderGame({});
   maybeAI();
@@ -1023,6 +1329,7 @@ function renderGame(view){
   const guideParts=[];
   if(game.flash)guideParts.push(T(game.flash));
   if(game.notice)guideParts.push(T(game.notice));
+  if(game.deviationNote)guideParts.push(T(game.deviationNote));
   if(advice)guideParts.push(T(advice.text));
   const guideText=guideParts.length?guideParts.join(" "):T(game.guide);
   app.innerHTML=`${topbarHTML("ホーム")}
@@ -1033,14 +1340,17 @@ function renderGame(view){
     </div>
     <div class="board-zone">${boardHTML(game.board,{legal,last:view.last,placed:view.placed,flipped:view.flipped,advice:advice?moveKey(advice.move):null,showCoords:layer!=="kids"})}</div>
     <div class="controls">
+      ${game.over?`<button type="button" class="btn primary" id="review-btn">ふりかえり</button>`:""}
       <button type="button" class="btn" id="undo-btn" ${game.history.length?"":"disabled"}>もどす</button>
       <button type="button" class="btn" id="restart-btn">最初から</button>
       <button type="button" class="btn" id="setup-btn">設定を変える</button>
     </div>`;
   bindTopbar(showHome,()=>renderGame(view));
   bindBoard(onGameTap);
+  const reviewBtn=document.getElementById("review-btn");
+  if(reviewBtn)reviewBtn.addEventListener("click",showReview);
   document.getElementById("undo-btn").addEventListener("click",undoGame);
-  document.getElementById("restart-btn").addEventListener("click",()=>startGame(game.sel));
+  document.getElementById("restart-btn").addEventListener("click",()=>game.josekiCourse?startJosekiCourse(game.josekiCourse):startGame(game.sel));
   document.getElementById("setup-btn").addEventListener("click",()=>showGameSetup(game.sel.ai==="two"?null:game.sel.ai,game.sel));
 }
 function onGameTap(x,y){
@@ -1081,9 +1391,25 @@ function showGuard(move,corner){
 }
 function playMove(move){
   game.history.push({board:game.board,turn:game.turn});
+  game.record.push({board:game.board,color:game.turn,move:{x:move.x,y:move.y}});
   const color=game.turn;
   const humanMove=isHumanTurn();
   game.flash=null;game.notice=null;
+  if(humanMove)game.deviationNote=null;
+  if(game.josekiLine&&game.josekiLine.active){
+    const line=game.josekiLine;
+    const expected=JOSEKI_COURSES[line.course].moves[line.idx];
+    if(expected&&coord(move.x,move.y)===expected.coord){
+      line.idx++;
+      if(line.idx>=JOSEKI_COURSES[line.course].moves.length)line.active=false;
+    }else{
+      if(humanMove&&expected)game.deviationNote={
+        kids:`定石は${expected.coord}だったよ。でも考え方は同じ「${expected.tag}」だよ。`,
+        normal:`定石は${expected.coord}でした。でも考え方は同じ「${expected.tag}」です。`,
+        detail:`定石は${expected.coord}（考え方：${expected.tag}）でした。外れても考え方は同じです。`};
+      line.active=false;
+    }
+  }
   if(humanMove&&game.sel.advice&&!isCorner(move.x,move.y)){
     const after=applyMove(game.board,move,color);
     const oppCorners=cornerMoves(after,opp(color));
@@ -1165,15 +1491,328 @@ function chooseAI(board,color,type){
 function undoGame(){
   clearTimers();modalRoot.innerHTML="";
   if(!game.history.length)return;
-  let target=game.history.pop();
+  if(game.reviewCountedTypes&&game.reviewCountedTypes.length){
+    progress.mistakes=mistakeCounts();
+    for(const t of game.reviewCountedTypes)progress.mistakes[t]=Math.max(0,progress.mistakes[t]-1);
+    saveProgress();game.reviewCountedTypes=[];game.reviewCounted=false;
+  }
+  game.deviationNote=null;
+  let target=game.history.pop();game.record.pop();game.reviewAnalysis=null;
   if(game.sel.ai!=="two"){
-    while(target&&target.turn!==game.sel.human&&game.history.length)target=game.history.pop();
+    while(target&&target.turn!==game.sel.human&&game.history.length){target=game.history.pop();game.record.pop();}
   }
   game.board=target.board;game.turn=target.turn;game.over=false;game.busy=false;
   game.notice=null;
   game.flash={kids:"もどしたよ。もう一度考えてみよう。",normal:"一手戻しました。もう一度考えましょう。",detail:"局面を戻しました。別の手を試せます。"};
   renderGame({});
   maybeAI();
+}
+
+/* ================= review (ふりかえり) ================= */
+/* 1手の簡易評価。角献上を最重に、相手の合法手数の増加・開放度・角の取り逃がしで損失の目安を出す */
+function analyzeMove(board,color,moveXY){
+  const moves=legalMoves(board,color);
+  const chosen=moves.find(m=>m.x===moveXY.x&&m.y===moveXY.y);
+  if(!chosen)return null;
+  const empties=board.flat().filter(c=>!c).length;
+  const endgame=empties<=10;
+  const evals=moves.map(m=>{
+    const after=applyMove(board,m,color);
+    return{move:m,flips:m.flips.length,
+      oppLegal:legalMoves(after,opp(color)).length,
+      givesCorner:cornerMoves(after,opp(color)).length>0,
+      open:openness(board,m,color)};
+  });
+  const cur=evals.find(e=>e.move.x===chosen.x&&e.move.y===chosen.y);
+  const safe=evals.filter(e=>!e.givesCorner);
+  const pool=safe.length?safe:evals;
+  const minOpp=Math.min(...pool.map(e=>e.oppLegal));
+  const minOpen=Math.min(...pool.map(e=>e.open));
+  const advice=adviceFor(board,color);
+  const adviceEval=evals.find(e=>e.move.x===advice.move.x&&e.move.y===advice.move.y);
+  const givesAvoidable=cur.givesCorner&&safe.length>0;
+  const cornerAvailable=moves.filter(m=>isCorner(m.x,m.y));
+  const missedCorner=cornerAvailable.length>0&&!isCorner(chosen.x,chosen.y);
+  const oppExcess=Math.max(0,cur.oppLegal-minOpp);
+  const openExcess=Math.max(0,cur.open-minOpen);
+  const parts={
+    cornerGive:givesAvoidable?100:0,
+    oppPlace:oppExcess*(endgame?3:9),
+    overTake:endgame?0:(cur.flips>=4?(cur.flips-3)*7+Math.max(0,openExcess-3)*1.5
+      :Math.max(0,openExcess-4)*1.5),
+    missedCorner:missedCorner?30:0
+  };
+  let loss=parts.cornerGive+parts.oppPlace+parts.overTake+parts.missedCorner;
+  const isAdvice=chosen.x===advice.move.x&&chosen.y===advice.move.y;
+  if(isAdvice)loss=Math.min(loss,5);
+  let type=null;
+  if(loss>=18&&!isAdvice){
+    if(parts.cornerGive)type="cornerGive";
+    else{
+      const cand=[];
+      if(oppExcess>=2)cand.push(["oppPlace",parts.oppPlace]);
+      if(cur.flips>=4||openExcess>=7)cand.push(["overTake",parts.overTake]);
+      if(missedCorner)cand.push(["missedCorner",parts.missedCorner]);
+      if(!cand.length)cand.push(["oppPlace",parts.oppPlace],["overTake",parts.overTake]);
+      cand.sort((a,b)=>b[1]-a[1]);
+      type=cand[0][0];
+    }
+  }
+  return{chosen,cur,advice,adviceEval,givesAvoidable,missedCorner,cornerAvailable,
+    oppExcess,openExcess,loss:Math.round(loss),type,isAdvice,empties};
+}
+function analyzeGame(){
+  if(game.reviewAnalysis)return game.reviewAnalysis;
+  const targets=game.sel.ai==="two"?["B","W"]:[game.sel.human];
+  const entries=[];
+  game.record.forEach((r,i)=>{
+    if(!targets.includes(r.color))return;
+    const a=analyzeMove(r.board,r.color,r.move);
+    if(a)entries.push({index:i,ply:i+1+(game.plyOffset||0),color:r.color,board:r.board,move:r.move,...a});
+  });
+  const c=counts(game.board);
+  const winner=c.B===c.W?null:c.B>c.W?"B":"W";
+  const loserColor=winner?opp(winner):null;
+  const lost=game.sel.ai==="two"?!!loserColor:(!!loserColor&&loserColor===game.sel.human);
+  const pool=lost&&game.sel.ai==="two"?entries.filter(e=>e.color===loserColor):entries;
+  const ranked=pool.filter(e=>e.loss>=18&&e.type).sort((a,b)=>b.loss-a.loss);
+  let worst=null;
+  for(const e of pool)if(!worst||e.loss>worst.loss)worst=e;
+  const selected=lost?ranked.slice(0,3):(worst?[worst]:[]);
+  const notable=selected.some(e=>e.loss>=18&&e.type);
+  game.reviewAnalysis={entries,worst,selected,lost,loserColor,notable};
+  if(notable&&!game.reviewCounted){
+    progress.mistakes=mistakeCounts();
+    game.reviewCountedTypes=selected.filter(e=>e.loss>=18&&e.type).map(e=>e.type);
+    for(const t of game.reviewCountedTypes)progress.mistakes[t]++;
+    saveProgress();
+    game.reviewCounted=true;
+  }
+  return game.reviewAnalysis;
+}
+const colorName=c=>c==="B"?"黒":"白";
+function mistakeTypeLabel(key){
+  const t=MISTAKE_TYPES.find(t=>t.key===key);
+  return t?t.label:"";
+}
+function mistakeReason(e){
+  const c=coord(e.move.x,e.move.y);
+  const nums=`返し${e.cur.flips}枚・相手の合法手${e.cur.oppLegal}か所・開放度${e.cur.open}、損失の目安${e.loss}`;
+  const advNums=`おすすめ手では相手の合法手${e.adviceEval.oppLegal}か所・開放度${e.adviceEval.open}`;
+  if(e.type==="cornerGive")return{
+    kids:"相手にすみを取られちゃう手だったんだ。「すみのとなりは罠」だね。",
+    normal:`${c}は相手に角を取られる手でした。「すみのとなりは罠」です。`,
+    detail:`${c}（考え方：すみのとなりは罠）。打った後に相手が角を取れ、確定石を献上します。${nums}。`};
+  if(e.type==="overTake")return{
+    kids:`${e.cur.flips}枚も返したけど、相手に場所をあげちゃったんだ。「たくさん取るな」だね。`,
+    normal:`${c}は${e.cur.flips}枚返しましたが、開放度が高く相手の場所が増えました。「たくさん取るな」です。`,
+    detail:`${c}（考え方：たくさん取るな）。${nums}。${advNums}で、機動力の差が開きます。`};
+  if(e.type==="oppPlace")return{
+    kids:`相手の置ける場所が${e.cur.oppLegal}か所に増えちゃったんだ。「相手の場所を減らせ」だね。`,
+    normal:`${c}のあと、相手の合法手が${e.cur.oppLegal}か所に増えました。「相手の場所を減らせ」です。`,
+    detail:`${c}（考え方：相手の場所を減らせ）。${nums}。${advNums}まで減らせます。`};
+  if(e.type==="missedCorner"){
+    const corner=coord(e.cornerAvailable[0].x,e.cornerAvailable[0].y);
+    return{
+      kids:"取れるすみがあったんだ。「すみは宝物」だね。",
+      normal:`角${corner}を取れるのに${c}に打ちました。「すみは宝物」です。`,
+      detail:`${c}（考え方：すみは宝物）。角${corner}が確定石になる手でした。${nums}。`};
+  }
+  return{
+    kids:"大きなもったいない手はなかったよ。",
+    normal:"大きなもったいない手はありませんでした。",
+    detail:`損失の目安が大きい手はありませんでした。一番大きい手でも目安${e.loss}です。`};
+}
+function tagReason(e){
+  const c=coord(e.advice.move.x,e.advice.move.y);
+  const tag=e.advice.tag;
+  const nums=`返し${e.adviceEval.flips}枚・相手の合法手${e.adviceEval.oppLegal}か所・開放度${e.adviceEval.open}`;
+  if(tag==="すみは宝物")return{
+    kids:"「すみは宝物」取れるすみは、まず取るんだね。",
+    normal:`おすすめは${c}。「すみは宝物」角は確定石なので、まず取ります。`,
+    detail:`おすすめは${c}（考え方：${tag}）。${nums}。角は確定石の起点です。`};
+  if(tag==="すみのとなりは罠")return{
+    kids:"「すみのとなりは罠」相手にすみを渡さない手だね。",
+    normal:`おすすめは${c}。「すみのとなりは罠」相手に角を献上しない手です。`,
+    detail:`おすすめは${c}（考え方：${tag}）。${nums}。角を渡す手を避けています。`};
+  if(tag==="相手の場所を減らせ")return{
+    kids:`「相手の場所を減らせ」相手の置ける場所が${e.adviceEval.oppLegal}か所になるね。`,
+    normal:`おすすめは${c}。「相手の場所を減らせ」相手の合法手を${e.adviceEval.oppLegal}か所まで減らせます。`,
+    detail:`おすすめは${c}（考え方：${tag}）。${nums}。機動力の差を広げる手です。`};
+  return{
+    kids:"「たくさん取るな」少なく返すと、相手に場所をあげにくいね。",
+    normal:`おすすめは${c}。「たくさん取るな」少なく返す手が強いです。`,
+    detail:`おすすめは${c}（考え方：${tag}）。${nums}。開放度が小さく、自分の機動力を保てます。`};
+}
+function showReview(){
+  clearTimers();modalRoot.innerHTML="";
+  const a=analyzeGame();
+  const e=a.worst;
+  document.body.classList.toggle("compact-board",layer==="detail");
+  if(!e){
+    app.innerHTML=`${topbarHTML("ホーム")}
+      ${guideHTML("ふりかえり",T({kids:"記録する手がなかったよ。",normal:"記録する手がありませんでした。",detail:"記録する手がありませんでした。"}),0,0)}
+      <div class="controls"><button type="button" class="btn primary" id="review-home-btn">ホーム</button></div>`;
+    bindTopbar(showHome,showReview);
+    document.getElementById("review-home-btn").addEventListener("click",showHome);
+    return;
+  }
+  const c=coord(e.move.x,e.move.y);
+  const rankedMode=a.lost&&a.selected.length>0;
+  const guideText=rankedMode
+    ?T({kids:`負けちゃったね。でも次に強くなるヒントが${a.selected.length}つ見つかったよ。押すと再挑戦できるよ。`,
+        normal:`負けた対局です。もったいなかった手を${a.selected.length}つ、大きい順に表示します。タップで再挑戦できます。`,
+        detail:`負けた対局の分析です。損失の目安が大きい順に最大3手を表示します。タップでその局面を再挑戦できます。`})
+    :a.notable
+    ?T({kids:`一番もったいなかったのは${e.ply}手目だよ。きいろの場所に置いた手を見てみよう。`,
+        normal:`一番もったいなかった手は${e.ply}手目（${colorName(e.color)} ${c}）です。`,
+        detail:`一番もったいなかった手は${e.ply}手目（${colorName(e.color)} ${c}）、型は「${mistakeTypeLabel(e.type)}」、損失の目安${e.loss}です。`})
+    :T({kids:"大きなもったいない手はなかったよ。すごい！",
+        normal:"大きなもったいない手はありませんでした。よい対局です。",
+        detail:`大きなもったいない手はありませんでした。一番大きい手は${e.ply}手目（${colorName(e.color)} ${c}）で、損失の目安${e.loss}です。`});
+  const detailList=layer==="detail"?`<div class="review-list"><h3>全部の手の判定一覧</h3>
+    <table><tr><th>手目</th><th>手</th><th>判定</th><th>型</th><th>損失の目安</th></tr>
+    ${a.entries.map(en=>`<tr class="${en===e?"worst":""}">
+      <td>${en.ply}手目 ${colorName(en.color)}</td><td>${coord(en.move.x,en.move.y)}</td>
+      <td>${en.isAdvice?"◎":en.loss<18?"○":en.loss<50?"△":"×"}</td>
+      <td>${en.type?esc(mistakeTypeLabel(en.type)):"ー"}</td><td>${en.loss}</td></tr>`).join("")}
+    </table></div>`:"";
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML("ふりかえり",guideText,0,0)}
+    <div class="board-zone">${boardHTML(e.board,{last:e.move.x+","+e.move.y,showCoords:layer!=="kids"})}</div>
+    ${rankedMode?`<div class="bad-list">${a.selected.map((en,i)=>`
+      <button type="button" class="bad-item" data-bad="${i}">
+        <span class="bad-rank">${i+1}</span>
+        <span class="bad-body">
+          <b>${en.ply}手目 ${colorName(en.color)} ${coord(en.move.x,en.move.y)} → おすすめ ${coord(en.advice.move.x,en.advice.move.y)}</b>
+          <span class="type-tag">ミスの型：${esc(mistakeTypeLabel(en.type))}</span>
+          <span class="bad-reason">このとき、こうするとよかった。${esc(T(tagReason(en)))}</span>
+        </span>
+        <span class="bad-go">再挑戦 ›</span>
+      </button>`).join("")}</div>`
+      :`<div class="review-panel">${a.notable?`<span class="type-tag">ミスの型：${esc(mistakeTypeLabel(e.type))}</span><br>`:""}${esc(T(mistakeReason(e)))}</div>`}
+    ${detailList}
+    <div class="controls">
+      ${rankedMode?"":`<button type="button" class="btn primary" id="review-retry-btn">この局面で再挑戦</button>`}
+      <button type="button" class="btn" id="review-game-btn">対局に戻る</button>
+      <button type="button" class="btn" id="review-home-btn">ホーム</button>
+    </div>`;
+  bindTopbar(showHome,showReview);
+  const retryBtn=document.getElementById("review-retry-btn");
+  if(retryBtn)retryBtn.addEventListener("click",()=>startReviewRetry(e));
+  document.querySelectorAll("[data-bad]").forEach(b=>b.addEventListener("click",()=>
+    startReviewRetry(a.selected[+b.dataset.bad])));
+  document.getElementById("review-game-btn").addEventListener("click",()=>{
+    document.body.classList.remove("compact-board");renderGame({});
+  });
+  document.getElementById("review-home-btn").addEventListener("click",showHome);
+}
+let reviewRetry=null;
+function startReviewRetry(entry){
+  clearTimers();modalRoot.innerHTML="";
+  document.body.classList.remove("compact-board");
+  reviewRetry={entry,board:entry.board,phase:"play",
+    guide:{kids:`もう一度考えてみよう。${colorName(entry.color)}の番だよ。どこに置くのがいいかな？`,
+      normal:`再挑戦：${colorName(entry.color)}番。おすすめ手を探してください。`,
+      detail:`再挑戦：${colorName(entry.color)}番。考え方「${entry.advice.tag}」で、おすすめ手を探してください。`}};
+  renderReviewRetry({});
+}
+function renderReviewRetry(view){
+  const e=reviewRetry.entry;
+  const legal=reviewRetry.phase==="play"?keySet(legalMoves(reviewRetry.board,e.color)):null;
+  let controls="";
+  if(reviewRetry.phase==="play")
+    controls=`<button type="button" class="btn" id="retry-hint-btn">ヒント</button>
+      <button type="button" class="btn" id="retry-back-btn">ふりかえりに戻る</button>`;
+  else if(reviewRetry.phase==="retry")
+    controls=`<button type="button" class="btn primary" id="retry-again-btn">もう一度</button>
+      <button type="button" class="btn" id="retry-back-btn">ふりかえりに戻る</button>`;
+  else if(reviewRetry.phase==="clear")
+    controls=`<button type="button" class="btn primary" id="retry-back-btn">ふりかえりに戻る</button>
+      <button type="button" class="btn" id="retry-newgame-btn">もう一度対局</button>
+      <button type="button" class="btn" id="retry-home-btn">ホーム</button>`;
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML("ふりかえり・再挑戦",T(reviewRetry.guide),0,0)}
+    <div class="board-zone">${boardHTML(reviewRetry.board,{
+      legal,last:view.last,placed:view.placed,flipped:view.flipped,flash:view.flash,
+      showCoords:layer!=="kids"})}</div>
+    <div class="controls">${controls}</div>`;
+  bindTopbar(showHome,()=>renderReviewRetry(view));
+  bindBoard(onReviewRetryTap);
+  const hint=document.getElementById("retry-hint-btn");
+  if(hint)hint.addEventListener("click",()=>{
+    reviewRetry.guide={kids:`考え方は「${e.advice.tag}」だよ。`,
+      normal:`考え方は「${e.advice.tag}」です。`,
+      detail:`考え方は「${e.advice.tag}」。おすすめ手では相手の合法手${e.adviceEval.oppLegal}か所・開放度${e.adviceEval.open}になります。`};
+    renderReviewRetry({});
+  });
+  const again=document.getElementById("retry-again-btn");
+  if(again)again.addEventListener("click",()=>startReviewRetry(e));
+  const back=document.getElementById("retry-back-btn");
+  if(back)back.addEventListener("click",showReview);
+  const newGame=document.getElementById("retry-newgame-btn");
+  if(newGame)newGame.addEventListener("click",()=>startGame(game.sel));
+  const home=document.getElementById("retry-home-btn");
+  if(home)home.addEventListener("click",showHome);
+}
+function onReviewRetryTap(x,y){
+  if(!reviewRetry||reviewRetry.phase!=="play")return;
+  const e=reviewRetry.entry;
+  const move=legalMoves(e.board,e.color).find(m=>m.x===x&&m.y===y);
+  if(!move){
+    reviewRetry.guide={kids:"そこには置けないよ。点のある場所から選んでね。",
+      normal:"そこには置けません。点の場所から選んでください。",
+      detail:"合法手ではありません。点のマスから選んでください。"};
+    renderReviewRetry({});return;
+  }
+  const a=analyzeMove(e.board,e.color,{x,y});
+  const solved=a.isAdvice||(a.loss<18&&!a.givesAvoidable&&!a.missedCorner);
+  const played=applyMove(e.board,move,e.color);
+  const view={last:moveKey(move),placed:moveKey(move),
+    flipped:new Set(move.flips.map(([fx,fy])=>fx+","+fy))};
+  reviewRetry.board=played;
+  if(solved){
+    reviewRetry.phase="clear";
+    const reason=tagReason(e);
+    reviewRetry.guide=a.isAdvice
+      ?{kids:`解けたね！すごい！${reason.kids}`,
+        normal:`解けました。${reason.normal}`,
+        detail:`解けました。${reason.detail}`}
+      :{kids:`それもいい手だよ！すごいね。${reason.kids}`,
+        normal:`それもいい手です。${reason.normal}`,
+        detail:`それも損失の目安が小さい手です。${reason.detail}`};
+    renderReviewRetry(view);
+    return;
+  }
+  reviewRetry.phase="busy";
+  reviewRetry.guide={kids:"あっ……",normal:"あっ……",detail:"あっ……"};
+  renderReviewRetry(view);
+  later(()=>{
+    if(!reviewRetry)return;
+    const replies=legalMoves(played,opp(e.color));
+    reviewRetry.phase="retry";
+    if(!replies.length){
+      reviewRetry.guide={kids:"相手はパスだけど、もっといい手があるよ。もう一度考えてみよう。",
+        normal:"相手はパスですが、もっといい手があります。もう一度考えましょう。",
+        detail:`相手はパスですが、考え方「${e.advice.tag}」の手の方が損失の目安が小さいです。もう一度考えましょう。`};
+      renderReviewRetry(view);
+      return;
+    }
+    const cornerReply=replies.find(m=>isCorner(m.x,m.y));
+    const reply=cornerReply||adviceFor(played,opp(e.color)).move;
+    reviewRetry.board=applyMove(played,reply,opp(e.color));
+    const rc=coord(reply.x,reply.y);
+    reviewRetry.guide=cornerReply
+      ?{kids:"あっ、相手にすみを取られちゃった。もう一度考えてみよう。",
+        normal:`相手に角${rc}を取られます。もう一度考えましょう。`,
+        detail:`相手の応手${rc}で角を取られ、確定石を献上します。考え方は「${e.advice.tag}」です。もう一度考えましょう。`}
+      :{kids:"あっ、相手にこうされちゃうよ。もう一度考えてみよう。",
+        normal:`相手の応手を見てください。考え方は「${e.advice.tag}」です。もう一度考えましょう。`,
+        detail:`相手の応手は${rc}です。考え方「${e.advice.tag}」で、もう一度考えましょう。`};
+    renderReviewRetry({last:moveKey(reply),placed:moveKey(reply),
+      flipped:new Set(reply.flips.map(([fx,fy])=>fx+","+fy)),
+      flash:cornerReply?moveKey(reply):null});
+  },800);
 }
 
 showHome();
