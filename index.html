@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>リバーシ道場 試作</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;700;800&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#eef3ec; --panel:#ffffff; --panel2:#f7faf5; --ink:#1d2b24; --sub:#5a6d61;
+  --line:#d5e0d3; --accent:#d9532b; --accent-ink:#fff; --gold:#e9a13b;
+  --board:#1e7a57; --board-dark:#176148; --board-line:#0f4d38;
+  --stone-b:#22282a; --stone-w:#fdfdf8;
+  --shadow:0 10px 28px rgba(24,52,38,.14);
+  --board-size:min(94vw,520px,calc(100dvh - 315px));
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#101613; --panel:#1a221d; --panel2:#212b24; --ink:#eef4ee; --sub:#a9bbae;
+    --line:#334239; --accent:#e86a3f; --gold:#f0b45a;
+    --board:#176148; --board-dark:#12503b; --board-line:#0a3828;
+    --shadow:0 10px 28px rgba(0,0,0,.4);
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+button{font:inherit;cursor:pointer;min-height:44px}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:680px;margin:0 auto;padding:14px 14px 28px}
+
+/* ---------- header / layer switch ---------- */
+.topbar{display:flex;align-items:center;gap:10px;padding:4px 2px 12px;flex-wrap:wrap}
+.settings{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+.kanji-setting{display:flex;align-items:center;gap:2px;font-weight:800;font-size:.9rem;color:var(--sub);white-space:nowrap}
+.kanji-setting select{
+  font:inherit;font-weight:800;color:var(--ink);background:var(--panel);
+  border:2px solid var(--line);border-radius:999px;padding:5px 8px;min-height:40px;
+}
+ruby rt{font-size:.52em;font-weight:700;letter-spacing:0}
+.back-btn{
+  border:2px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:999px;padding:6px 16px;font-weight:700;white-space:nowrap;flex:none;
+}
+@media (max-width:560px){
+  .layer-label{display:none}
+  .back-btn{padding:6px 12px}
+  .layer-switch button{padding:5px 11px;font-size:.9rem;white-space:nowrap}
+}
+.layer-switch{display:flex;background:var(--panel);border:2px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.layer-switch button{
+  border:0;background:transparent;color:var(--sub);border-radius:999px;
+  padding:5px 13px;font-weight:800;font-size:.92rem;min-height:36px;white-space:nowrap;
+}
+.layer-switch button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.layer-label{font-size:.8rem;color:var(--sub);font-weight:700}
+
+/* ---------- home ---------- */
+.hero{padding:10px 4px 4px}
+.hero h1{
+  font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;
+  font-size:clamp(1.9rem,7vw,2.6rem);line-height:1.35;margin:0 0 8px;font-weight:900;
+}
+.hero p{margin:0;color:var(--sub);font-weight:700;line-height:1.7}
+.hero .stones{display:flex;gap:6px;margin-bottom:12px}
+.mini-stone{width:26px;height:26px;border-radius:50%;box-shadow:inset -3px -4px 6px rgba(0,0,0,.25),0 2px 4px rgba(0,0,0,.2)}
+.mini-stone.b{background:radial-gradient(circle at 35% 30%,#5a6468,var(--stone-b) 65%)}
+.mini-stone.w{background:radial-gradient(circle at 35% 30%,#ffffff,#d9dcd2 70%)}
+.stage-list{display:grid;gap:14px;margin-top:20px}
+.stage-card{
+  display:flex;gap:14px;align-items:center;text-align:left;width:100%;
+  background:var(--panel);border:2px solid var(--line);border-radius:20px;
+  padding:16px;box-shadow:var(--shadow);color:var(--ink);
+}
+.stage-card:active{transform:translateY(1px)}
+.stage-num{
+  flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
+  font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:1.05rem;line-height:1.1;text-align:center;
+  background:radial-gradient(circle at 35% 30%,#5a6468,var(--stone-b) 65%);color:#fff;
+}
+.stage-card.game-card .stage-num{background:radial-gradient(circle at 35% 30%,#ffffff,#d9dcd2 70%);color:#26312b;border:2px solid var(--line)}
+.stage-card h2{margin:0 0 3px;font-size:1.22rem;font-family:"Zen Maru Gothic",sans-serif}
+.stage-card p{margin:0;color:var(--sub);font-weight:700;font-size:.92rem;line-height:1.55}
+.stage-card>span:nth-child(2){flex:1;min-width:0}
+.stage-card .meta{margin-left:auto;flex:none;text-align:center;max-width:118px}
+.stamp{
+  display:inline-block;border:2.5px solid var(--accent);color:var(--accent);
+  border-radius:8px;padding:2px 8px;font-weight:900;font-size:.82rem;transform:rotate(-6deg);
+}
+.stamp.todo{border-color:var(--line);color:var(--sub);transform:none}
+.card-name{display:block;margin-top:7px;font-size:.78rem;color:var(--sub);font-weight:700}
+.home-note{margin:18px 4px 0;color:var(--sub);font-size:.88rem;line-height:1.7;font-weight:700}
+
+/* ---------- guide (always above the board) ---------- */
+.guide{
+  position:sticky;top:8px;z-index:5;
+  display:flex;gap:12px;align-items:flex-start;
+  background:var(--panel);border:2px solid var(--line);border-radius:18px;
+  padding:12px 14px;box-shadow:var(--shadow);min-height:84px;
+}
+.guide.static{position:static}
+.guide-face{flex:none;width:52px;height:52px}
+.guide-body{min-width:0}
+.guide-title{font-weight:900;font-size:.95rem;margin:0 0 2px}
+.guide-text{margin:0;line-height:1.65;font-weight:700;font-size:1.02rem}
+.progress-dots{display:flex;gap:6px;margin-top:8px}
+.progress-dots span{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.progress-dots span.done{background:var(--accent)}
+.progress-dots span.now{background:var(--gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 35%,transparent)}
+
+/* ---------- board ---------- */
+.board-zone{display:grid;justify-items:center;margin-top:14px}
+.board{
+  width:var(--board-size);min-width:250px;aspect-ratio:1;
+  background:linear-gradient(145deg,var(--board),var(--board-dark));
+  border-radius:14px;padding:2.2%;
+  box-shadow:var(--shadow),inset 0 0 0 3px var(--board-line);
+  display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
+  gap:2px;position:relative;
+}
+body.compact-board{--board-size:min(94vw,520px,calc(100dvh - 440px))}
+@media (max-width:560px){
+  :root{--board-size:min(94vw,520px,calc(100dvh - 375px))}
+  body.compact-board{--board-size:min(94vw,520px,calc(100dvh - 500px))}
+}
+.cell{
+  border:0;padding:0;margin:0;min-height:0;position:relative;border-radius:4px;
+  background:rgba(255,255,255,.045);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.18);
+  display:grid;place-items:center;
+}
+.cell .coord{
+  position:absolute;top:2px;left:4px;font-size:.58rem;font-weight:800;
+  color:rgba(255,255,255,.55);pointer-events:none;letter-spacing:.02em;
+}
+.cell.legal{cursor:pointer}
+.cell.legal::after{
+  content:"";width:26%;height:26%;border-radius:50%;
+  background:rgba(255,255,255,.4);box-shadow:inset 0 0 0 2px rgba(0,0,0,.12);
+}
+.cell.candidate{cursor:pointer;background:rgba(255,205,66,.5);box-shadow:inset 0 0 0 3px #ffcf3f}
+.cell.candidate::after{
+  content:"";width:30%;height:30%;border-radius:50%;
+  background:rgba(255,255,255,.75);box-shadow:0 0 0 2px rgba(120,80,0,.35);
+}
+.cell.last{box-shadow:inset 0 0 0 3px var(--gold)}
+.cell.corner-flash{animation:cornerFlash .9s ease}
+@keyframes cornerFlash{0%,100%{background:rgba(255,255,255,.045)}35%{background:rgba(255,80,60,.75)}}
+.stone{
+  width:84%;height:84%;border-radius:50%;pointer-events:none;
+  box-shadow:0 3px 5px rgba(0,0,0,.35),inset -4px -6px 9px rgba(0,0,0,.28);
+}
+.stone.black{background:radial-gradient(circle at 35% 30%,#646e72,var(--stone-b) 62%)}
+.stone.white{background:radial-gradient(circle at 35% 30%,#ffffff,#d7dad0 72%)}
+.stone.placed{animation:pop .28s ease}
+.stone.flipped{animation:flipIn .45s ease}
+@keyframes pop{0%{transform:scale(.4)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes flipIn{0%{transform:scaleX(.08)}55%{transform:scaleX(1.06)}100%{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){
+  .stone.placed,.stone.flipped,.cell.corner-flash{animation:none}
+}
+
+/* ---------- controls / panels ---------- */
+.controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
+.btn{
+  border:2px solid var(--line);background:var(--panel);color:var(--ink);
+  border-radius:999px;padding:9px 20px;font-weight:800;
+}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.compare{
+  margin:14px auto 0;max-width:520px;background:var(--panel);border:2px solid var(--line);
+  border-radius:16px;padding:10px 14px;box-shadow:var(--shadow);
+}
+.compare table{width:100%;border-collapse:collapse;font-weight:700}
+.compare th,.compare td{padding:6px 8px;text-align:center;border-bottom:1px solid var(--line)}
+.compare tr:last-child td{border-bottom:0}
+.compare th{color:var(--sub);font-size:.85rem}
+.compare td:first-child,.compare th:first-child{text-align:left}
+.compare tr.good td{color:var(--accent);font-weight:900}
+.thought-card{
+  margin:16px auto 0;max-width:520px;text-align:center;
+  background:var(--panel);border:3px solid var(--gold);border-radius:20px;
+  padding:20px 18px;box-shadow:var(--shadow);
+}
+.thought-card .label{font-size:.82rem;font-weight:900;color:var(--sub);letter-spacing:.12em}
+.thought-card h2{font-family:"Zen Maru Gothic",sans-serif;font-size:1.7rem;margin:6px 0}
+.thought-card p{margin:0;color:var(--sub);font-weight:700;line-height:1.7}
+.thought-card .formal{margin-top:10px;font-size:.9rem;color:var(--ink)}
+
+/* ---------- game setup / score ---------- */
+.setup{display:grid;gap:16px;margin-top:16px}
+.setup fieldset{border:2px solid var(--line);border-radius:18px;background:var(--panel);padding:14px;margin:0}
+.setup legend{font-weight:900;padding:0 8px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{
+  border:2px solid var(--line);background:var(--panel2);color:var(--ink);
+  border-radius:14px;padding:9px 14px;font-weight:800;text-align:left;line-height:1.4;
+}
+.seg button small{display:block;color:var(--sub);font-weight:700;font-size:.78rem}
+.seg button[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+.seg button[aria-pressed="true"] small{color:var(--sub)}
+.scorebar{
+  display:flex;gap:10px;justify-content:center;align-items:stretch;margin-top:14px;flex-wrap:wrap;
+}
+.score{
+  display:flex;align-items:center;gap:9px;background:var(--panel);border:2px solid var(--line);
+  border-radius:16px;padding:8px 16px;font-weight:900;font-size:1.15rem;min-width:118px;justify-content:center;
+}
+.score.turn{border-color:var(--gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 30%,transparent)}
+.score .mini-stone{width:22px;height:22px}
+.score small{font-size:.75rem;color:var(--sub);font-weight:800}
+
+/* ---------- blunder guard modal ---------- */
+.modal-back{
+  position:fixed;inset:0;background:rgba(10,20,15,.55);z-index:20;
+  display:grid;place-items:center;padding:20px;
+}
+.modal{
+  background:var(--panel);color:var(--ink);border-radius:22px;max-width:420px;width:100%;
+  padding:22px;box-shadow:var(--shadow);text-align:center;
+}
+.modal h2{font-family:"Zen Maru Gothic",sans-serif;margin:4px 0 8px;font-size:1.45rem}
+.modal p{margin:0 0 18px;line-height:1.7;font-weight:700;color:var(--sub)}
+.modal .controls{margin-top:0}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div id="modal-root"></div>
+
+<script>
+"use strict";
+/* ================= engine ================= */
+const DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const CORNERS=[[0,0],[7,0],[0,7],[7,7]];
+const opp=c=>c==="B"?"W":"B";
+const coord=(x,y)=>"abcdefgh"[x]+(y+1);
+function parseBoard(rows){
+  return rows.map(r=>[...r].map(ch=>ch==="●"?"B":ch==="○"?"W":null));
+}
+function flipsFor(board,x,y,color){
+  if(board[y][x])return[];
+  const o=opp(color),res=[];
+  for(const[dx,dy]of DIRS){
+    const line=[];let nx=x+dx,ny=y+dy;
+    while(nx>=0&&nx<8&&ny>=0&&ny<8&&board[ny][nx]===o){line.push([nx,ny]);nx+=dx;ny+=dy;}
+    if(line.length&&nx>=0&&nx<8&&ny>=0&&ny<8&&board[ny][nx]===color)res.push(...line);
+  }
+  return res;
+}
+function legalMoves(board,color){
+  const ms=[];
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+    const f=flipsFor(board,x,y,color);
+    if(f.length)ms.push({x,y,flips:f});
+  }
+  return ms;
+}
+function applyMove(board,move,color){
+  const b=board.map(r=>r.slice());
+  b[move.y][move.x]=color;
+  for(const[fx,fy]of move.flips)b[fy][fx]=color;
+  return b;
+}
+function openness(board,move,color){
+  const b=applyMove(board,move,color);let total=0;
+  for(const[fx,fy]of move.flips)
+    for(const[dx,dy]of DIRS.concat([[0,0]])){
+      if(!dx&&!dy)continue;
+      const nx=fx+dx,ny=fy+dy;
+      if(nx>=0&&nx<8&&ny>=0&&ny<8&&!b[ny][nx])total++;
+    }
+  return total;
+}
+function counts(board){
+  let B=0,W=0;
+  for(const row of board)for(const c of row){if(c==="B")B++;else if(c==="W")W++;}
+  return{B,W};
+}
+const isCorner=(x,y)=>CORNERS.some(([cx,cy])=>cx===x&&cy===y);
+function cornerMoves(board,color){return legalMoves(board,color).filter(m=>isCorner(m.x,m.y));}
+
+/* ================= state / progress ================= */
+const store={
+  get(){try{return JSON.parse(localStorage.getItem("reversi-dojo-proto")||"{}");}catch(e){return{};}},
+  set(v){try{localStorage.setItem("reversi-dojo-proto",JSON.stringify(v));}catch(e){}}
+};
+let progress=store.get();
+if(!progress.done)progress.done={};
+let layer=progress.layer||"kids"; // kids | normal | detail
+let kanjiGrade=[1,2,3,4,5,6,"adult"].includes(progress.kanjiGrade)?progress.kanjiGrade:3; // 1〜6=小1〜小6, "adult"=大人
+function saveProgress(){progress.layer=layer;progress.kanjiGrade=kanjiGrade;store.set(progress);}
+const T=t=>typeof t==="string"?t:(t[layer]||t.normal||t.kids);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ================= kanji grade / furigana ================= */
+/* 学年別漢字配当表に基づく配当学年（アプリ内で使う漢字のみ収録。
+   配列の index+1 が学年。7 = 中学校以降・表外で、小6でもふりがなが付く） */
+const KANJI_GRADES=[
+  "一右下空見左字手出小上人正石先大中二入白力学年",
+  "引何家画回外角間強形言原後語交合黄黒今作止思弱少場色心数切前多直通点同道読内売番分歩方明門用理考",
+  "悪安央開階起局始持式実取終集所勝身真深全相想族打対代第題定度動表負物返放面問由予葉漢",
+  "以覚機共好候最残試種初説戦選側置低得敗付夫別辺変法末無良例",
+  "価解確禁険減個再示序接設則損断判比評保増",
+  "沿割危収視探段値認補宝枚優欲論",
+  "丈伸偶戻扱挑斜替狙献癖盤端緒罠詰貪践較逃違避隣"
+];
+const KANJI_GRADE={};
+KANJI_GRADES.forEach((s,i)=>{for(const ch of s)KANJI_GRADE[ch]=i+1;});
+/* 語彙ごとの読み（漢字の出現順に | 区切り）。熟語・読みが文脈で変わる語を優先判定する */
+const WORD_READINGS={
+  "宝物":"たから|もの","場所":"ば|しょ","相手":"あい|て",
+  "確定石":"かく|てい|せき","確定":"かく|てい","定石":"じょう|せき","起点":"き|てん",
+  "第一歩":"だい|いっ|ぽ","二度":"に|ど","一度":"いち|ど","一手":"いっ|て","一緒":"いっ|しょ",
+  "今度":"こん|ど","大丈夫":"だい|じょう|ぶ","大人":"お|とな",
+  "考え方":"かんが|かた","考え中":"かんが|ちゅう","思考中":"し|こう|ちゅう",
+  "間違":"ま|ちが","取り逃が":"と|に","取り方":"と|かた","打ち直し":"う|なお","思い出":"おも|だ",
+  "予想":"よ|そう","優先":"ゆう|せん","最優先":"さい|ゆう|せん","確認":"かく|にん",
+  "左上":"ひだり|うえ","右下":"みぎ|した","右上":"みぎ|うえ","真下":"ま|した",
+  "正解":"せい|かい","合法手":"ごう|ほう|しゅ","悪手":"あく|しゅ",
+  "安心":"あん|しん","確保":"かく|ほ","危険":"き|けん","原則":"げん|そく","禁止":"きん|し",
+  "例外":"れい|がい","理由":"り|ゆう","最後":"さい|ご","最初":"さい|しょ",
+  "斜め":"なな","場合":"ば|あい","外側":"そと|がわ","再挑戦":"さい|ちょう|せん",
+  "以外":"い|がい","以内":"い|ない","以下":"い|か",
+  "序盤":"じょ|ばん","終盤":"しゅう|ばん","終局":"しゅう|きょく","中割り":"なか|わ",
+  "機動力":"き|どう|りょく","開放度":"かい|ほう|ど","石数":"せき|すう",
+  "判断":"はん|だん","評価":"ひょう|か","回収":"かい|しゅう","回る":"まわ","切り替え":"き|か",
+  "枚数":"まい|すう","候補":"こう|ほ","比較":"ひ|かく","数字":"すう|じ","通り":"とお",
+  "良い":"よ","多く":"おお","少ない":"すく","少なく":"すく","少し":"すこ","小さい":"ちい",
+  "強い":"つよ","強く":"つよ","弱い":"よわ","大きい":"おお","危ない":"あぶ",
+  "好き":"す","好む":"この","黄色":"き|いろ",
+  "道場":"どう|じょう","減点":"げん|てん","同じ":"おな","問題":"もん|だい",
+  "説明":"せつ|めい","深さ":"ふか","入門":"にゅう|もん","偶数":"ぐう|すう","理論":"り|ろん",
+  "段階":"だん|かい","局面":"きょく|めん","共通":"きょう|つう","言葉":"こと|ば","数値":"すう|ち",
+  "家族":"か|ぞく","対戦":"たい|せん","対局":"たい|きょく","実戦":"じっ|せん","実践":"じっ|せん",
+  "勝敗":"しょう|はい","貪欲":"どん|よく","角狙い":"かど|ねら","中央":"ちゅう|おう",
+  "画面":"が|めん","交代":"こう|たい","端末":"たん|まつ","同一":"どう|いつ",
+  "設定":"せっ|てい","表示":"ひょう|じ","正式":"せい|しき","用語":"よう|ご","試作":"し|さく",
+  "無視":"む|し","回避":"かい|ひ","最大":"さい|だい","先置き":"さき|お",
+  "先手":"せん|て","後手":"ご|て","黒番":"くろ|ばん","白番":"しろ|ばん",
+  "引き分け":"ひ|わ","漢字":"かん|じ","献上":"けん|じょう"
+};
+/* 単漢字の読み（語彙辞書に当たらない場合の既定） */
+const KANJI_READING={
+  一:"いち",丈:"じょう",上:"うえ",下:"した",中:"なか",予:"よ",二:"に",交:"こう",人:"ひと",今:"いま",
+  付:"つ",代:"だい",以:"い",伸:"の",低:"てい",何:"なに",作:"さく",例:"れい",価:"か",保:"ほ",個:"こ",
+  候:"こう",値:"ち",側:"がわ",偶:"ぐう",優:"ゆう",先:"さき",入:"にゅう",全:"ぜん",共:"きょう",内:"ない",
+  再:"さい",出:"だ",分:"わ",切:"き",初:"しょ",判:"はん",別:"べつ",則:"そく",前:"まえ",割:"わ",
+  力:"りょく",動:"どう",勝:"か",危:"あぶ",原:"げん",収:"しゅう",取:"と",右:"みぎ",合:"ごう",同:"おな",
+  問:"と",回:"かい",場:"ば",増:"ふ",売:"う",変:"か",外:"そと",多:"おお",大:"おお",夫:"ぶ",
+  央:"おう",好:"す",始:"はじ",字:"じ",安:"あん",定:"てい",宝:"たから",実:"じっ",家:"か",対:"たい",
+  小:"しょう",少:"しょう",局:"きょく",左:"ひだり",序:"じょ",度:"ど",式:"しき",引:"ひ",弱:"よわ",強:"つよ",
+  形:"かたち",後:"あと",得:"え",心:"しん",思:"おも",悪:"あく",想:"そう",戦:"せん",戻:"もど",所:"しょ",
+  手:"て",打:"う",扱:"あつか",持:"も",挑:"ちょう",探:"さが",接:"せっ",損:"そん",放:"ほう",敗:"はい",
+  数:"すう",斜:"なな",断:"だん",方:"ほう",族:"ぞく",明:"めい",替:"か",最:"さい",末:"まつ",枚:"まい",
+  機:"き",欲:"よく",止:"と",正:"せい",歩:"ぽ",残:"のこ",段:"だん",比:"ひ",沿:"そ",法:"ほう",
+  深:"ふか",減:"げん",点:"てん",無:"む",物:"もの",狙:"ねら",献:"けん",理:"り",用:"よう",由:"ゆう",
+  画:"が",番:"ばん",癖:"くせ",白:"しろ",盤:"ばん",直:"なお",相:"あい",真:"ま",石:"いし",確:"かく",
+  示:"じ",禁:"きん",種:"しゅ",空:"あ",端:"はし",第:"だい",終:"しゅう",緒:"しょ",罠:"わな",置:"お",
+  考:"かんが",良:"よ",色:"いろ",葉:"ば",表:"ひょう",補:"ほ",見:"み",視:"し",覚:"おぼ",角:"かく",
+  解:"かい",言:"こと",設:"せっ",評:"ひょう",試:"ため",詰:"つ",認:"にん",語:"ご",説:"せつ",読:"よ",
+  論:"ろん",負:"ま",貪:"どん",起:"き",践:"せん",身:"み",較:"かく",辺:"へん",返:"かえ",逃:"に",
+  通:"とお",道:"みち",違:"ちが",選:"えら",避:"よ",門:"もん",開:"ひら",間:"ま",険:"けん",階:"かい",
+  隣:"となり",集:"あつ",面:"めん",題:"だい",黄:"き",黒:"くろ",漢:"かん",学:"がく",年:"ねん"
+};
+const isKanji=ch=>ch>="一"&&ch<="鿿";
+const WORD_KEYS=Object.keys(WORD_READINGS).sort((a,b)=>b.length-a.length);
+function rubyChar(ch,reading){
+  if(!reading||KANJI_GRADE[ch]===undefined||KANJI_GRADE[ch]<=kanjiGrade)return esc(ch);
+  return `<ruby>${esc(ch)}<rt>${esc(reading)}</rt></ruby>`;
+}
+function rubyHTML(text){
+  if(kanjiGrade==="adult")return esc(text);
+  let out="",i=0;
+  while(i<text.length){
+    let matched=null;
+    for(const w of WORD_KEYS){if(text.startsWith(w,i)){matched=w;break;}}
+    if(matched){
+      const readings=WORD_READINGS[matched].split("|");let ri=0;
+      for(const ch of matched)out+=isKanji(ch)?rubyChar(ch,readings[ri++]):esc(ch);
+      i+=matched.length;continue;
+    }
+    const ch=text[i];
+    out+=isKanji(ch)?rubyChar(ch,KANJI_READING[ch]):esc(ch);
+    i++;
+  }
+  return out;
+}
+/* 表示テキスト全体へ適用する（動的に出る文も含む）。select の中身と ruby 内は除く */
+function annotateKanji(root){
+  if(kanjiGrade==="adult"||!root)return;
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode(n){
+    if(!/[一-鿿]/.test(n.nodeValue))return NodeFilter.FILTER_REJECT;
+    let p=n.parentElement;
+    while(p&&p!==root){
+      if(["RUBY","RT","SELECT","OPTION","SCRIPT","STYLE"].includes(p.tagName))return NodeFilter.FILTER_REJECT;
+      p=p.parentElement;
+    }
+    return NodeFilter.FILTER_ACCEPT;
+  }});
+  const nodes=[];
+  while(walker.nextNode())nodes.push(walker.currentNode);
+  for(const n of nodes){
+    const html=rubyHTML(n.nodeValue);
+    if(html===esc(n.nodeValue))continue;
+    const tpl=document.createElement("template");
+    tpl.innerHTML=html;
+    n.replaceWith(tpl.content);
+  }
+}
+
+/* ================= lesson data ================= */
+const STAGES={
+1:{
+  title:"すみは宝物",
+  sub:{kids:"すみを取れば、もう返されないよ",normal:"角は確定石。取り逃がさない",detail:"角＝確定石の起点。まず取る"},
+  intro:{
+    kids:"すみは、ぜったいに返されない宝物だよ。取れるすみは、まず取ろう！",
+    normal:"角の石は二度と返されません。取れる角は取り逃がさないのが第一歩です。",
+    detail:"角は確定石の起点で、辺に沿って確定石を伸ばせます。ただし角のために辺を売る取り方は損なこともあります（後のStageで扱います）。"
+  },
+  card:{name:"すみは宝物",formal:"角・確定石",
+    text:{kids:"取れるすみは、まず取る。今はこれでOK！",normal:"取れる角はまず取る。例外はあとで。",detail:"角は確定石の起点。辺を売ってまで取るかは、後のStageで判断します。"}},
+  mission:{kids:"たいきょくで、すみを1つ取ってみよう。負けてもOKだよ！",normal:"実戦ミッション：対局ですみ（角）を1つ取る。勝敗は問いません。",detail:"実戦ミッション：対局で角を1つ取ること。勝敗ではなく、考え方の実践を評価します。"},
+  steps:[
+    {type:"discover",color:"B",answer:"a1",
+     board:["········","○○······","●·●·····","········","········","········","········","········"],
+     q:{kids:"黒の番。すみに置いてみよう。どこかな？",normal:"黒番。角に打ってみましょう。",detail:"黒番。a1に打つと何が返るか、予想してから打ってみましょう。"},
+     ok:{kids:"すみを取れた！もう返されないよ。白が返せる場所は、どこにもないんだ。",normal:"角を取れました。この石は二度と返されません。",detail:"a1は確定石です。角の外側にマスがないので、白は返せません。"},
+     ng:{kids:"そこも返せるね。でも、すみはもっとすごいよ。もう一度！",normal:"そこも打てますが、角の方がずっと大きい手です。再挑戦しましょう。",detail:"返せる枚数より、確定石になる角が優先です。再挑戦しましょう。"},
+     hints:[{kids:"すみを見てみよう",normal:"角を見てみましょう",detail:"角のマスを確認しましょう"},
+            {kids:"左上のすみだよ",normal:"左上の角です",detail:"a1です"}]},
+    {type:"find",color:"B",answer:"h8",
+     board:["·····●··","·●●●·●●·","·●●○○○○○","●●○●○○●●","·●●●●○●·","··●○○●○○","··○○○○○○","····●●●·"],
+     q:{kids:"黒の番。すみを取れる手はどれ？",normal:"黒番。角を取る手を見つけてください。",detail:"黒番。合法手は7つ。確定石になる手は1つだけです。"},
+     ok:{kids:"すみを見つけたね！もう返されないよ。",normal:"角h8を取れました。確定石です。",detail:"h8でg7を返して確定石。多く返せるe2（5枚）より、角が優先です。"},
+     ng:{kids:"すみは残ったけど、先に取っておくと安心だよ。もう一度探してみよう！",normal:"角は残りましたが、先に取っておくのが安全です。もう一度探しましょう。",detail:"その手では角h8が残ります。相手に取られる前に確保しましょう。再挑戦です。"},
+     hints:[{kids:"すみを見てみよう",normal:"4つの角を確認しましょう",detail:"空いている角はa1・h1・a8・h8。黒が打てるのは？"},
+            {kids:"右下のすみだよ",normal:"右下の角です",detail:"右下の角h8です"},
+            {kids:"右下のいちばん端に置こう",normal:"h8に打ちましょう",detail:"正解はh8です"}]}
+  ]
+},
+2:{
+  title:"すみのとなりは罠",
+  sub:{kids:"すみのとなりは、相手へのプレゼント",normal:"X打ち・C打ちは角を献上しやすい",detail:"空いた角のX・Cは原則禁止。例外は後で"},
+  intro:{
+    kids:"すみのとなりは罠だよ。置くと、相手にすみを取られちゃうことがあるんだ。",
+    normal:"角の隣（X・Cマス）は危険です。相手に角を献上しやすくなります。",
+    detail:"X打ち（角の斜め隣）とC打ち（角の辺の隣）は、空いた角への道を作ります。角が確定する／辺がつながる場合だけが例外です。"
+  },
+  card:{name:"すみのとなりは罠",formal:"X打ち・C打ち",
+    text:{kids:"すみが空いているとき、となりには置かないでね。",normal:"空いた角の隣（X・C）は原則打たない。",detail:"X・C打ちは角献上の道。角が確定する／辺がつながる場合のみ例外（Stage 6）。"}},
+  mission:{kids:"たいきょくで、すみのとなりに置かずに最後まで打ってみよう！",normal:"実戦ミッション：空いた角の隣に打たずに1局打つ。",detail:"実戦ミッション：空き角のX・Cに理由なく打たない1局。悪手ガードが止めたら理由を読みましょう。"},
+  steps:[
+    {type:"avoid",color:"B",trap:"b2",replyCorner:"a1",
+     board:["········","··○·●···","·○○○●●··","···●○●●·","··●○○···","···●○···","··●·○···","········"],
+     q:{kids:"黒の番。罠を避けて、好きな場所に置いてみよう。",normal:"黒番。角の隣の罠を避けて打ってください。",detail:"黒番。a1が空いています。Xマスb2を避けてください。"},
+     ok:{kids:"罠を避けられたね！すみへの道を開けなかったよ。",normal:"いい手です。角への道を開けていません。",detail:"Xマスを避け、a1への斜めの道を開けていません。"},
+     ng:{kids:"あらら！白にすみを取られちゃった。すみのななめとなりは罠だったね。もう一度！",normal:"白に角a1を取られました。b2はX打ちです。再挑戦しましょう。",detail:"b2に打つとa1–b2–c3の斜めが開き、白がa1で確定石を得ます。再挑戦しましょう。"},
+     hints:[{kids:"左上のすみが空いているよ。そのとなりは危ないよ",normal:"空いている角a1の隣が危険です",detail:"a1のXマスはb2です"},
+            {kids:"すみのななめとなりは避けよう",normal:"b2以外ならどこでも正解です",detail:"b2以外はすべて正解です"}]},
+    {type:"avoid",color:"B",trap:"h2",replyCorner:"h1",
+     board:["···●○···","····●●○·","·○○○○○··","···○○·●·","··○○○●··","··○··○··","······○·","········"],
+     q:{kids:"黒の番。今度も罠を避けて置いてみよう。",normal:"黒番。今度も罠を避けて打ってください。",detail:"黒番。h1が空いています。Cマスh2を避けてください。"},
+     ok:{kids:"罠を避けられたね！辺のとなりも危ないんだ。",normal:"いい手です。Cマスを避けられました。",detail:"Cマスh2を避け、h1への道を開けていません。"},
+     ng:{kids:"あらら！白にすみを取られちゃった。すみの辺のとなりも罠だよ。もう一度！",normal:"白に角h1を取られました。h2はC打ちです。再挑戦しましょう。",detail:"h2に打つとh1–g2–f3の斜めが開き、白がh1で確定石を得ます。再挑戦しましょう。"},
+     hints:[{kids:"右上のすみが空いているよ。そのとなりは危ないよ",normal:"空いている角h1の隣が危険です",detail:"h1のCマスはg1とh2。打てるのはh2です"},
+            {kids:"右上のすみの真下は避けよう",normal:"h2以外ならどこでも正解です",detail:"h2以外はすべて正解です"}]}
+  ]
+},
+3:{
+  title:"たくさん取るな",
+  sub:{kids:"たくさん返すと、相手に場所をプレゼント",normal:"序盤は少なく返す手が強い",detail:"開放度と機動力。石数で判断しない"},
+  intro:{
+    kids:"はじめのうちは、たくさん返すと相手に場所をプレゼントしちゃうんだ。少なく返す方が強いよ。",
+    normal:"序盤に多く返すと、相手の打てる場所が増えます。少なく返す手・中割りが強い手です。",
+    detail:"序盤の評価は石数ではなく機動力です。開放度（返した石に接する空きマスの数）が大きい手は、相手の合法手を増やします。"
+  },
+  card:{name:"たくさん取るな",formal:"開放度・中割り・機動力",
+    text:{kids:"はじめは、少なく返すのがコツ。最後はたくさん返して回収だよ。",normal:"序盤は少なく返す。終盤は回収に回る。",detail:"開放度の小さい中割りで機動力を保つ。終盤は石数回収へ切り替える（Stage 7〜8）。"}},
+  mission:{kids:"「たくさん取るマン」と対局して、はじめのうちは少なく返す手を3回打ってみよう！",normal:"実戦ミッション：「たくさん取るマン」相手に、序盤10手以内で2枚以下しか返さない手を3回打つ。",detail:"実戦ミッション：「たくさん取るマン」相手に序盤10手以内で返し2枚以下の手を3回。勝敗は問いません。"},
+  steps:[
+    {type:"compare",color:"W",candidates:["e6","f2"],answer:"f2",
+     board:["···●○○··","···○●···","·●○○●●··","·●·●●···","·●·●●●··","········","········","········"]},
+    {type:"compare",color:"W",candidates:["f7","f3"],answer:"f3",
+     board:["········","··●○·●··","·○○○●·●·","··●●●○○·","···●●●··","····●●●·","········","········"]},
+    {type:"compare",color:"B",candidates:["g2","d7"],answer:"d7",
+     board:["···●····","···●○○··","···●○○··","·○○●○○··","··○○○○··","··●·●···","·●○·····","········"]},
+    {type:"compare",color:"B",candidates:["c3","d3"],answer:"d3",
+     board:["········","········","····○○○·","·○○○○···","○○○○○●··","··●·●●··","··○●●●··","········"]}
+  ]
+}
+};
+const COMPARE_TEXT={
+  q:{kids:"きいろの2つ、どっちがいい手だと思う？",normal:"黄色の2候補、どちらが良い手でしょう？",detail:"2候補を比較してください。石数ではなく、相手の合法手数と開放度で考えましょう。"},
+  ok:{kids:"その通り！少なく返した方が、相手に場所をあげにくいんだ。",normal:"正解です。少なく返す手の方が、相手の打てる場所を増やしません。",detail:"正解です。開放度が小さく、相手の機動力を増やさない手です。"},
+  ng:{kids:"たくさん返したくなるよね。数字を見てみよう。もう一度選んでみて！",normal:"たくさん返したくなりますね。数字を比べて、もう一度選びましょう。",detail:"返し枚数と開放度・相手の合法手数を比べて、もう一度選びましょう。"},
+  hints:[{kids:"たくさん返す方と、少しだけ返す方。どっちかな？",normal:"多く返す手と少なく返す手、どちらでしょう？",detail:"開放度が小さい方を選んでください"},
+         {kids:"少しだけ返す方がいいんだよ",normal:"少なく返す方が正解です",detail:"中割り（1枚だけ返す手）が正解です"}]
+};
+
+/* ================= shared UI ================= */
+const app=document.getElementById("app");
+const modalRoot=document.getElementById("modal-root");
+/* 再描画のたびに、設定学年で未習の漢字へふりがなを付ける */
+const kanjiObserver=new MutationObserver(()=>{
+  kanjiObserver.disconnect();
+  annotateKanji(app);annotateKanji(modalRoot);
+  kanjiObserver.observe(app,{childList:true,subtree:true});
+  kanjiObserver.observe(modalRoot,{childList:true,subtree:true});
+});
+kanjiObserver.observe(app,{childList:true,subtree:true});
+kanjiObserver.observe(modalRoot,{childList:true,subtree:true});
+let timers=[];
+function later(fn,ms){const id=setTimeout(fn,ms);timers.push(id);return id;}
+function clearTimers(){timers.forEach(clearTimeout);timers=[];}
+
+const guideFace=`<svg class="guide-face" viewBox="0 0 64 64" aria-hidden="true">
+  <circle cx="32" cy="32" r="29" fill="#22282a"/>
+  <circle cx="32" cy="32" r="29" fill="url(#gg)"/>
+  <defs><radialGradient id="gg" cx="35%" cy="30%"><stop offset="0%" stop-color="#ffffff" stop-opacity=".35"/><stop offset="60%" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="23" cy="30" r="3.2" fill="#fff"/><circle cx="41" cy="30" r="3.2" fill="#fff"/>
+  <path d="M24 41 Q32 47 40 41" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <circle cx="17" cy="38" r="4" fill="#e88" opacity=".55"/><circle cx="47" cy="38" r="4" fill="#e88" opacity=".55"/>
+</svg>`;
+
+function settingsHTML(){
+  const opts=[["kids","こども"],["normal","ふつう"],["detail","くわしく"]];
+  const grades=[[1,"小1"],[2,"小2"],[3,"小3"],[4,"小4"],[5,"小5"],[6,"小6"],["adult","大人"]];
+  return `<div class="settings">
+    <span class="layer-label" id="layer-label">よみかた</span>
+    <div class="layer-switch" role="group" aria-labelledby="layer-label">
+      ${opts.map(([v,l])=>`<button type="button" data-layer="${v}" aria-pressed="${layer===v}">${l}</button>`).join("")}
+    </div>
+    <label class="kanji-setting">漢字：<select id="kanji-grade" aria-label="漢字の学年">
+      ${grades.map(([v,l])=>`<option value="${v}"${String(kanjiGrade)===String(v)?" selected":""}>${l}</option>`).join("")}
+    </select></label>
+  </div>`;
+}
+function topbarHTML(backLabel){
+  return `<div class="topbar">
+    ${backLabel?`<button type="button" class="back-btn" id="back-btn">← ${esc(backLabel)}</button>`:""}
+    ${settingsHTML()}
+  </div>`;
+}
+function bindTopbar(onBack,onLayer){
+  const back=document.getElementById("back-btn");
+  if(back&&onBack)back.addEventListener("click",()=>{clearTimers();onBack();});
+  document.querySelectorAll("[data-layer]").forEach(b=>b.addEventListener("click",()=>{
+    layer=b.dataset.layer;saveProgress();
+    document.querySelectorAll("[data-layer]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.layer===layer));
+    if(onLayer)onLayer();
+  }));
+  const gradeSel=document.getElementById("kanji-grade");
+  if(gradeSel)gradeSel.addEventListener("change",()=>{
+    kanjiGrade=gradeSel.value==="adult"?"adult":+gradeSel.value;
+    saveProgress();
+    if(onLayer)onLayer();
+  });
+}
+function guideHTML(title,text,stepIdx,stepTotal,cls){
+  const dots=stepTotal?`<div class="progress-dots" aria-hidden="true">${Array.from({length:stepTotal},(_,i)=>
+    `<span class="${i<stepIdx?"done":i===stepIdx?"now":""}"></span>`).join("")}</div>`:"";
+  return `<section class="guide ${cls||""}" aria-live="polite">${guideFace}
+    <div class="guide-body"><p class="guide-title">${esc(title)}</p>
+    <p class="guide-text" id="guide-text">${esc(text)}</p>${dots}</div></section>`;
+}
+
+/* Board renderer. opts: legal:Set("x,y"), candidates:Set, last:"x,y",
+   flipped:Set, placed:"x,y", flash:"x,y", onTap(x,y), showCoords */
+function boardHTML(board,opts={}){
+  let cells="";
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+    const key=x+","+y,stone=board[y][x];
+    const cls=["cell"];
+    if(opts.candidates&&opts.candidates.has(key))cls.push("candidate");
+    else if(opts.legal&&opts.legal.has(key))cls.push("legal");
+    if(opts.last===key)cls.push("last");
+    if(opts.flash===key)cls.push("corner-flash");
+    const stoneCls=stone?("stone "+(stone==="B"?"black":"white")+
+      (opts.placed===key?" placed":opts.flipped&&opts.flipped.has(key)?" flipped":"")):"";
+    cells+=`<button type="button" class="${cls.join(" ")}" data-x="${x}" data-y="${y}"
+      aria-label="${coord(x,y)}${stone?(stone==="B"?" 黒":" 白"):""}">
+      ${opts.showCoords?`<span class="coord">${coord(x,y)}</span>`:""}
+      ${stone?`<span class="${stoneCls}"></span>`:""}</button>`;
+  }
+  return `<div class="board" role="grid" aria-label="リバーシ盤">${cells}</div>`;
+}
+function bindBoard(onTap){
+  document.querySelectorAll(".cell").forEach(c=>c.addEventListener("click",()=>{
+    onTap(+c.dataset.x,+c.dataset.y);
+  }));
+}
+const moveKey=m=>m.x+","+m.y;
+const keySet=ms=>new Set(ms.map(moveKey));
+
+/* ================= home ================= */
+function showHome(){
+  clearTimers();document.body.classList.remove("compact-board");
+  const cards=[1,2,3].map(n=>{
+    const s=STAGES[n],done=progress.done[n];
+    return `<button type="button" class="stage-card" data-stage="${n}">
+      <span class="stage-num">Stage<br>${n}</span>
+      <span><h2>${esc(s.title)}</h2><p data-sub="${n}">${esc(T(s.sub))}</p></span>
+      <span class="meta">${done?`<span class="stamp">できた！</span><span class="card-name">カード「${esc(s.card.name)}」</span>`
+        :`<span class="stamp todo">まだ</span>`}</span>
+    </button>`;
+  }).join("");
+  app.innerHTML=`
+    ${topbarHTML(null)}
+    <div class="hero">
+      <div class="stones"><span class="mini-stone b"></span><span class="mini-stone w"></span><span class="mini-stone b"></span></div>
+      <h1>リバーシ道場</h1>
+      <p id="hero-text">${esc(T({kids:"考え方を1つずつ覚えて、強くなろう。間違えても大丈夫だよ。",
+        normal:"考え方を1つずつ身につける道場です。間違えても減点はありません。",
+        detail:"同じ問題・同じ盤で、説明の深さだけを切り替えられます。入門から定石・偶数理論・詰めへつなぐ段階カリキュラムの試作です。"}))}</p>
+    </div>
+    <div class="stage-list">${cards}
+      <button type="button" class="stage-card game-card" id="go-game">
+        <span class="stage-num">たい<br>きょく</span>
+        <span><h2>たいきょく</h2><p id="game-sub">${esc(T({kids:"くせのある相手や、家族と対戦しよう",normal:"くせのあるAI3種・ふたり対戦・ハンデ付き",detail:"癖のあるAI（貪欲／角狙い／中央）・2人対戦・角ハンデ・悪手ガード"}))}</p></span>
+        <span class="meta"><span class="stamp todo">あそぶ</span></span>
+      </button>
+    </div>
+    <p class="home-note" id="home-note">${esc(T({kids:"よみかたは上のボタンで変えられるよ。おうちの人と一緒に読んでもOK。",
+      normal:"「よみかた」で説明の深さを切り替えられます。問題と盤は同じです。",
+      detail:"説明レイヤーはこども／ふつう／くわしくの3段階。局面・正解は共通で、言葉と数値だけが変わります。"}))}</p>`;
+  bindTopbar(null,showHome);
+  document.querySelectorAll("[data-stage]").forEach(b=>b.addEventListener("click",()=>startStage(+b.dataset.stage)));
+  document.getElementById("go-game").addEventListener("click",()=>showGameSetup());
+}
+
+/* ================= lessons ================= */
+let lesson=null; // {stageNo, stepIdx, board, phase, hintIdx, guide:{...}, compareHTML}
+function startStage(n){
+  clearTimers();
+  lesson={stageNo:n,stepIdx:0,hintIdx:0,phase:"intro"};
+  renderLessonIntro();
+}
+function stage(){return STAGES[lesson.stageNo];}
+function step(){return stage().steps[lesson.stepIdx];}
+
+function renderLessonIntro(){
+  const s=stage();
+  lesson.guide=s.intro;
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML(`Stage ${lesson.stageNo}「${s.title}」`,T(s.intro),0,s.steps.length)}
+    <div class="board-zone">${boardHTML(parseBoard(step().board),{showCoords:layer!=="kids"})}</div>
+    <div class="controls"><button type="button" class="btn primary" id="start-btn">${layer==="kids"?"はじめる":"レッスンを始める"}</button></div>`;
+  bindTopbar(showHome,renderLessonIntro);
+  document.getElementById("start-btn").addEventListener("click",()=>{lesson.phase="play";beginStep();});
+}
+function beginStep(){
+  lesson.hintIdx=0;lesson.phase="play";lesson.compareHTML="";lesson.compareRows=null;
+  lesson.board=parseBoard(step().board);
+  lesson.guide=step().q||COMPARE_TEXT.q;
+  document.body.classList.remove("compact-board");
+  renderStep({});
+}
+function turnPrefix(color){
+  return T({kids:color==="B"?"黒の番。":"白の番。",normal:color==="B"?"黒番。":"白番。",detail:color==="B"?"黒番。":"白番。"});
+}
+function renderStep(view){
+  const s=stage(),st=step();
+  const legal=legalMoves(lesson.board,st.color);
+  let guideText=T(lesson.guide);
+  if(lesson.phase==="play"&&st.type==="compare")guideText=turnPrefix(st.color)+guideText;
+  const cand=st.type==="compare"&&lesson.phase==="play"
+    ?new Set(st.candidates.map(c=>{const x="abcdefgh".indexOf(c[0]),y=+c[1]-1;return x+","+y;})):null;
+  const showLegal=lesson.phase==="play"&&st.type!=="compare";
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML(`Stage ${lesson.stageNo}「${s.title}」 ${lesson.stepIdx+1}/${s.steps.length}`,guideText,lesson.stepIdx,s.steps.length)}
+    <div class="board-zone">${boardHTML(lesson.board,{
+      legal:showLegal?keySet(legal):null,candidates:cand,
+      last:view.last,placed:view.placed,flipped:view.flipped,flash:view.flash,
+      showCoords:layer!=="kids"})}</div>
+    ${lesson.compareRows?compareTableHTML(lesson.compareRows):""}
+    <div class="controls" id="lesson-controls">${lessonControlsHTML()}</div>`;
+  bindTopbar(showHome,()=>renderStep(view));
+  bindBoard(onLessonTap);
+  bindLessonControls();
+}
+function lessonControlsHTML(){
+  if(lesson.phase==="play")
+    return `<button type="button" class="btn" id="hint-btn">ヒント</button>`;
+  if(lesson.phase==="retry")
+    return `<button type="button" class="btn primary" id="retry-btn">もう一度</button>`;
+  if(lesson.phase==="clear"){
+    const last=lesson.stepIdx>=stage().steps.length-1;
+    return `<button type="button" class="btn primary" id="next-btn">${last?"考え方カードをもらう":"つぎへ"}</button>`;
+  }
+  return "";
+}
+function bindLessonControls(){
+  const hint=document.getElementById("hint-btn");
+  if(hint)hint.addEventListener("click",()=>{
+    const hints=step().hints||COMPARE_TEXT.hints;
+    lesson.guide=hints[Math.min(lesson.hintIdx,hints.length-1)];
+    lesson.hintIdx++;
+    renderStep({});
+  });
+  const retry=document.getElementById("retry-btn");
+  if(retry)retry.addEventListener("click",beginStep);
+  const next=document.getElementById("next-btn");
+  if(next)next.addEventListener("click",()=>{
+    if(lesson.stepIdx>=stage().steps.length-1)finishStage();
+    else{lesson.stepIdx++;beginStep();}
+  });
+}
+function illegalTap(){
+  lesson.guide={kids:"そこには置けないよ。点のある場所から選んでね。",
+    normal:"そこには置けません。点の場所から選んでください。",
+    detail:"合法手ではありません。点で示したマスから選んでください。"};
+  renderStep({});
+}
+function onLessonTap(x,y){
+  if(lesson.phase!=="play")return;
+  const st=step();
+  const move=legalMoves(lesson.board,st.color).find(m=>m.x===x&&m.y===y);
+  if(st.type==="compare"){
+    if(!st.candidates.includes(coord(x,y))){
+      lesson.guide={kids:"きいろの2つから選んでね。",normal:"黄色の2候補から選んでください。",detail:"黄色で示した2候補から選んでください。"};
+      renderStep({});return;
+    }
+    answerCompare(move);return;
+  }
+  if(!move){illegalTap();return;}
+  const played=applyMove(lesson.board,move,st.color);
+  const flipped=new Set(move.flips.map(([fx,fy])=>fx+","+fy));
+  const view={last:moveKey(move),placed:moveKey(move),flipped};
+
+  if(st.type==="avoid"&&coord(x,y)===st.trap){
+    lesson.board=played;lesson.phase="busy";lesson.guide={kids:"あっ……",normal:"あっ……",detail:"あっ……"};
+    renderStep(view);
+    later(()=>{
+      const reply=legalMoves(lesson.board,opp(st.color)).find(m=>coord(m.x,m.y)===st.replyCorner);
+      if(reply){
+        lesson.board=applyMove(lesson.board,reply,opp(st.color));
+        lesson.phase="retry";lesson.guide=st.ng;
+        renderStep({last:moveKey(reply),placed:moveKey(reply),
+          flipped:new Set(reply.flips.map(([fx,fy])=>fx+","+fy)),flash:moveKey(reply)});
+      }else{lesson.phase="retry";lesson.guide=st.ng;renderStep(view);}
+    },800);
+    return;
+  }
+  const correct=st.type==="avoid"?true:coord(x,y)===st.answer;
+  lesson.board=played;
+  lesson.phase=correct?"clear":"retry";
+  lesson.guide=correct?st.ok:st.ng;
+  renderStep(view);
+}
+function compareTableHTML(rows){
+  const head=layer==="detail"
+    ?`<tr><th>手</th><th>返す枚数</th><th>相手の場所</th><th>開放度</th></tr>`
+    :`<tr><th>手</th><th>返す枚数</th><th>相手の置ける場所</th></tr>`;
+  return `<div class="compare"><table>${head}${rows.map(r=>
+    `<tr class="${r.good?"good":""}"><td>${r.coord}${r.good?" ◎":""}</td><td>${r.flips}枚</td><td>${r.oppLegal}か所</td>${layer==="detail"?`<td>${r.open}</td>`:""}</tr>`
+  ).join("")}</table></div>`;
+}
+function answerCompare(move){
+  const st=step();
+  const rows=st.candidates.map(c=>{
+    const x="abcdefgh".indexOf(c[0]),y=+c[1]-1;
+    const m=legalMoves(lesson.board,st.color).find(mm=>mm.x===x&&mm.y===y);
+    const after=applyMove(lesson.board,m,st.color);
+    return{coord:c,flips:m.flips.length,
+      oppLegal:legalMoves(after,opp(st.color)).length,
+      open:openness(lesson.board,m,st.color),good:c===st.answer};
+  });
+  lesson.compareRows=rows;
+  document.body.classList.add("compact-board");
+  const correct=coord(move.x,move.y)===st.answer;
+  lesson.board=applyMove(lesson.board,move,st.color);
+  lesson.phase=correct?"clear":"retry";
+  lesson.guide=correct?COMPARE_TEXT.ok:COMPARE_TEXT.ng;
+  renderStep({last:moveKey(move),placed:moveKey(move),
+    flipped:new Set(move.flips.map(([fx,fy])=>fx+","+fy))});
+}
+function finishStage(){
+  const s=stage();
+  progress.done[lesson.stageNo]=true;saveProgress();
+  document.body.classList.remove("compact-board");
+  lesson.guide=s.mission;
+  const nextStage=lesson.stageNo<3?lesson.stageNo+1:null;
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML(`Stage ${lesson.stageNo}「${s.title}」クリア！`,T(s.mission),s.steps.length,s.steps.length)}
+    <div class="thought-card">
+      <div class="label">考え方カード</div>
+      <h2>${esc(s.card.name)}</h2>
+      <p>${esc(T(s.card.text))}</p>
+      ${layer==="detail"?`<p class="formal">正式用語：${esc(s.card.formal)}</p>`:""}
+    </div>
+    <div class="controls">
+      <button type="button" class="btn primary" id="mission-btn">たいきょくで試す</button>
+      ${nextStage?`<button type="button" class="btn" id="next-stage-btn">Stage ${nextStage}へ</button>`:""}
+      <button type="button" class="btn" id="home-btn">ホーム</button>
+    </div>`;
+  bindTopbar(showHome,finishStage);
+  document.getElementById("mission-btn").addEventListener("click",()=>{
+    showGameSetup(lesson.stageNo===3?"greedy":null);
+  });
+  const ns=document.getElementById("next-stage-btn");
+  if(ns)ns.addEventListener("click",()=>startStage(nextStage));
+  document.getElementById("home-btn").addEventListener("click",showHome);
+}
+
+/* ================= game ================= */
+const AI_TYPES={
+  greedy:{name:"たくさん取るマン",desc:{kids:"いちばん多く返すよ",normal:"返し枚数だけを見る相手",detail:"貪欲：返し枚数最大。開放度を無視する"}},
+  corner:{name:"すみねらいマン",desc:{kids:"すみをねらってくるよ",normal:"角を最優先する相手",detail:"角最優先、X・C回避。辺の形は見ない"}},
+  center:{name:"まん中マン",desc:{kids:"まん中に集まってくるよ",normal:"少なく返して中央に集まる相手",detail:"返し少・開放度低を好む。終盤は弱い"}}
+};
+let game=null;
+function showGameSetup(preselectAI){
+  clearTimers();document.body.classList.remove("compact-board");
+  const sel={ai:AI_TYPES[preselectAI]?preselectAI:"greedy",human:"B",handicap:0,guard:true};
+  function render(){
+    const aiBtns=Object.keys(AI_TYPES).map(k=>
+      `<button type="button" data-ai="${k}" aria-pressed="${sel.ai===k}">${AI_TYPES[k].name}<small>${esc(T(AI_TYPES[k].desc))}</small></button>`).join("")
+      +`<button type="button" data-ai="two" aria-pressed="${sel.ai==="two"}">ふたり対戦<small>${esc(T({kids:"同じ画面で交代だよ",normal:"同じ端末で交代して打つ",detail:"同一端末2人対戦。家族用"}))}</small></button>`;
+    app.innerHTML=`${topbarHTML("ホーム")}
+      ${guideHTML("たいきょく",T({kids:"相手とルールを選んでね。ハンデをつけると、白がすみを持って始まるよ。",
+        normal:"相手・色・ハンデを選んでください。ハンデは白の角の先置きです。",
+        detail:"相手・色・ハンデ・悪手ガードを設定します。ハンデは白の角先置き（0〜2個）です。"}),0,0,"static")}
+      <div class="setup">
+        <fieldset><legend>あいて</legend><div class="seg">${aiBtns}</div></fieldset>
+        <fieldset ${sel.ai==="two"?"hidden":""}><legend>あなたの色</legend><div class="seg">
+          <button type="button" data-human="B" aria-pressed="${sel.human==="B"}">● 黒（先手）</button>
+          <button type="button" data-human="W" aria-pressed="${sel.human==="W"}">○ 白（後手）</button>
+        </div></fieldset>
+        <fieldset><legend>ハンデ（白のすみ）</legend><div class="seg">
+          ${[0,1,2].map(n=>`<button type="button" data-handicap="${n}" aria-pressed="${sel.handicap===n}">${n===0?"なし":n+"個"}</button>`).join("")}
+        </div></fieldset>
+        <fieldset><legend>悪手ガード</legend><div class="seg">
+          <button type="button" data-guard="1" aria-pressed="${sel.guard}">あり<small>${esc(T({kids:"すみを取られそうな手を止めるよ",normal:"角を献上する手を一度止める",detail:"相手に角を取られる手を止めて理由を表示"}))}</small></button>
+          <button type="button" data-guard="0" aria-pressed="${!sel.guard}">なし</button>
+        </div></fieldset>
+      </div>
+      <div class="controls"><button type="button" class="btn primary" id="game-start">対局スタート</button></div>`;
+    bindTopbar(showHome,render);
+    document.querySelectorAll("[data-ai]").forEach(b=>b.addEventListener("click",()=>{sel.ai=b.dataset.ai;render();}));
+    document.querySelectorAll("[data-human]").forEach(b=>b.addEventListener("click",()=>{sel.human=b.dataset.human;render();}));
+    document.querySelectorAll("[data-handicap]").forEach(b=>b.addEventListener("click",()=>{sel.handicap=+b.dataset.handicap;render();}));
+    document.querySelectorAll("[data-guard]").forEach(b=>b.addEventListener("click",()=>{sel.guard=b.dataset.guard==="1";render();}));
+    document.getElementById("game-start").addEventListener("click",()=>startGame(sel));
+  }
+  render();
+}
+function initialBoard(handicap){
+  const b=Array.from({length:8},()=>Array(8).fill(null));
+  b[3][3]="W";b[4][4]="W";b[3][4]="B";b[4][3]="B";
+  if(handicap>=1)b[0][0]="W";
+  if(handicap>=2)b[7][7]="W";
+  return b;
+}
+function startGame(sel){
+  clearTimers();
+  game={sel,board:initialBoard(sel.handicap),turn:"B",history:[],over:false,busy:false,
+    guide:{kids:"黒の番だよ。点のある場所に置けるよ。",normal:"黒番です。点の場所に打てます。",detail:"黒番。合法手を点で表示しています。"}};
+  renderGame({});
+  maybeAI();
+}
+function isHumanTurn(){
+  if(!game||game.over)return false;
+  return game.sel.ai==="two"||game.turn===game.sel.human;
+}
+function renderGame(view){
+  const c=counts(game.board);
+  const legal=isHumanTurn()&&!game.busy?keySet(legalMoves(game.board,game.turn)):null;
+  const aiName=game.sel.ai==="two"?"ふたり対戦":AI_TYPES[game.sel.ai].name;
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML(`たいきょく（${aiName}）`,T(game.guide),0,0)}
+    <div class="scorebar">
+      <div class="score ${game.turn==="B"&&!game.over?"turn":""}"><span class="mini-stone b"></span>${c.B}<small>黒${game.sel.ai!=="two"&&game.sel.human==="B"?"・あなた":""}</small></div>
+      <div class="score ${game.turn==="W"&&!game.over?"turn":""}"><span class="mini-stone w"></span>${c.W}<small>白${game.sel.ai!=="two"&&game.sel.human==="W"?"・あなた":""}</small></div>
+    </div>
+    <div class="board-zone">${boardHTML(game.board,{legal,last:view.last,placed:view.placed,flipped:view.flipped,showCoords:layer!=="kids"})}</div>
+    <div class="controls">
+      <button type="button" class="btn" id="undo-btn" ${game.history.length?"":"disabled"}>もどす</button>
+      <button type="button" class="btn" id="restart-btn">最初から</button>
+      <button type="button" class="btn" id="setup-btn">設定を変える</button>
+    </div>`;
+  bindTopbar(showHome,()=>renderGame(view));
+  bindBoard(onGameTap);
+  document.getElementById("undo-btn").addEventListener("click",undoGame);
+  document.getElementById("restart-btn").addEventListener("click",()=>startGame(game.sel));
+  document.getElementById("setup-btn").addEventListener("click",()=>showGameSetup(game.sel.ai==="two"?null:game.sel.ai));
+}
+function onGameTap(x,y){
+  if(!isHumanTurn()||game.busy)return;
+  const move=legalMoves(game.board,game.turn).find(m=>m.x===x&&m.y===y);
+  if(!move){
+    game.guide={kids:"そこには置けないよ。点のある場所から選んでね。",normal:"そこには置けません。点の場所から選んでください。",detail:"合法手ではありません。点のマスから選んでください。"};
+    renderGame({});return;
+  }
+  if(game.sel.guard){
+    const after=applyMove(game.board,move,game.turn);
+    const oppCorners=cornerMoves(after,opp(game.turn));
+    if(oppCorners.length&&!isCorner(x,y)){
+      const alternatives=legalMoves(game.board,game.turn).filter(m=>{
+        if(m.x===x&&m.y===y)return false;
+        return cornerMoves(applyMove(game.board,m,game.turn),opp(game.turn)).length===0;
+      });
+      if(alternatives.length){showGuard(move,oppCorners[0]);return;}
+    }
+  }
+  playMove(move);
+}
+function showGuard(move,corner){
+  const c=coord(corner.x,corner.y);
+  const reason=T({
+    kids:`そこに置くと、相手にすみを取られちゃうよ。`,
+    normal:`その手は相手に角${c}を取られます。Stage 2「すみのとなりは罠」を思い出しましょう。`,
+    detail:`${coord(move.x,move.y)}に打つと相手が角${c}を取れます。確定石を献上する手です。`});
+  modalRoot.innerHTML=`<div class="modal-back"><div class="modal" role="alertdialog" aria-labelledby="guard-title">
+    ${guideFace}<h2 id="guard-title">ほんとにそこ？</h2><p>${esc(reason)}</p>
+    <div class="controls">
+      <button type="button" class="btn primary" id="guard-stop">やめる</button>
+      <button type="button" class="btn" id="guard-go">それでも打つ</button>
+    </div></div></div>`;
+  document.getElementById("guard-stop").addEventListener("click",()=>{modalRoot.innerHTML="";});
+  document.getElementById("guard-go").addEventListener("click",()=>{modalRoot.innerHTML="";playMove(move);});
+  document.getElementById("guard-stop").focus();
+}
+function playMove(move){
+  game.history.push({board:game.board,turn:game.turn});
+  const color=game.turn;
+  game.board=applyMove(game.board,move,color);
+  game.turn=opp(color);
+  const view={last:moveKey(move),placed:moveKey(move),
+    flipped:new Set(move.flips.map(([fx,fy])=>fx+","+fy))};
+  advance(view);
+}
+function advance(view){
+  const moves=legalMoves(game.board,game.turn);
+  const otherMoves=legalMoves(game.board,opp(game.turn));
+  if(!moves.length&&!otherMoves.length){
+    game.over=true;
+    const c=counts(game.board);
+    const winner=c.B===c.W?null:c.B>c.W?"B":"W";
+    game.guide=winner===null
+      ?{kids:`おわり！黒${c.B}、白${c.W}で引き分けだよ。`,normal:`終局。黒${c.B}対白${c.W}で引き分けです。`,detail:`終局。黒${c.B}対白${c.W}、引き分けです。`}
+      :{kids:`おわり！黒${c.B}、白${c.W}で${winner==="B"?"黒":"白"}の勝ちだよ。`,
+        normal:`終局。黒${c.B}対白${c.W}で${winner==="B"?"黒":"白"}の勝ちです。`,
+        detail:`終局。黒${c.B}対白${c.W}で${winner==="B"?"黒":"白"}の勝ちです。もどすで打ち直しもできます。`};
+    renderGame(view);return;
+  }
+  if(!moves.length){
+    const passer=game.turn;
+    game.guide={kids:`${passer==="B"?"黒":"白"}は置ける場所がないのでパスだよ。`,
+      normal:`${passer==="B"?"黒":"白"}は合法手がないためパスです。`,
+      detail:`${passer==="B"?"黒":"白"}は合法手なし。パスして相手の番です。`};
+    game.busy=true;renderGame(view);
+    later(()=>{game.turn=opp(passer);game.busy=false;advance(view);},1000);
+    return;
+  }
+  game.guide=isHumanTurn()
+    ?{kids:`${game.turn==="B"?"黒":"白"}の番だよ。`,normal:`${game.turn==="B"?"黒":"白"}番です。`,detail:`${game.turn==="B"?"黒":"白"}番。合法手${moves.length}か所。`}
+    :{kids:`${AI_TYPES[game.sel.ai].name}が考え中……`,normal:`${AI_TYPES[game.sel.ai].name}が考えています……`,detail:`${AI_TYPES[game.sel.ai].name}の思考中……`};
+  renderGame(view);
+  maybeAI();
+}
+function maybeAI(){
+  if(!game||game.over||game.sel.ai==="two"||game.turn===game.sel.human)return;
+  game.busy=true;
+  later(()=>{
+    if(!game||game.over)return;
+    game.busy=false;
+    const move=chooseAI(game.board,game.turn,game.sel.ai);
+    if(move)playMove(move);
+  },620);
+}
+function chooseAI(board,color,type){
+  const moves=legalMoves(board,color);
+  if(!moves.length)return null;
+  const scored=moves.map(m=>{
+    const after=applyMove(board,m,color);
+    const oppLegal=legalMoves(after,opp(color)).length;
+    const oppCorner=cornerMoves(after,opp(color)).length;
+    const open=openness(board,m,color);
+    const corner=isCorner(m.x,m.y)?1:0;
+    const nearEmptyCorner=CORNERS.some(([cx,cy])=>
+      !board[cy][cx]&&Math.abs(cx-m.x)<=1&&Math.abs(cy-m.y)<=1&&!(cx===m.x&&cy===m.y))?1:0;
+    const centerDist=Math.abs(m.x-3.5)+Math.abs(m.y-3.5);
+    let score;
+    if(type==="greedy")score=m.flips.length*10+Math.random()*2;
+    else if(type==="corner")score=corner*1000-nearEmptyCorner*120-oppCorner*200+m.flips.length*3-oppLegal+Math.random()*2;
+    else score=corner*1000-nearEmptyCorner*120-oppCorner*200-m.flips.length*6-open*2.2-oppLegal*1.5-centerDist*1.2+Math.random()*2;
+    return{m,score};
+  });
+  scored.sort((a,b)=>b.score-a.score);
+  return scored[0].m;
+}
+function undoGame(){
+  clearTimers();modalRoot.innerHTML="";
+  if(!game.history.length)return;
+  let target=game.history.pop();
+  if(game.sel.ai!=="two"){
+    while(target&&target.turn!==game.sel.human&&game.history.length)target=game.history.pop();
+  }
+  game.board=target.board;game.turn=target.turn;game.over=false;game.busy=false;
+  game.guide={kids:"もどしたよ。もう一度考えてみよう。",normal:"一手戻しました。もう一度考えましょう。",detail:"局面を戻しました。別の手を試せます。"};
+  renderGame({});
+  maybeAI();
+}
+
+showHome();
+</script>
+</body>
+</html>
