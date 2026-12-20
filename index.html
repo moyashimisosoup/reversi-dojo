@@ -88,6 +88,7 @@ ruby rt{font-size:.52em;font-weight:700;letter-spacing:0}
   background:radial-gradient(circle at 35% 30%,#5a6468,var(--stone-b) 65%);color:#fff;
 }
 .stage-card.game-card .stage-num{background:radial-gradient(circle at 35% 30%,#ffffff,#d9dcd2 70%);color:#26312b;border:2px solid var(--line)}
+.stage-card.review-card .stage-num{background:radial-gradient(circle at 35% 30%,#ffd98a,var(--gold) 70%);color:#4a3205;border:2px solid var(--line);font-size:1rem}
 .stage-card h2{margin:0 0 3px;font-size:1.22rem;line-height:1.5;font-family:"Zen Maru Gothic",sans-serif}
 .stage-card p{margin:0;color:var(--sub);font-weight:700;font-size:.92rem;line-height:1.55}
 .stage-card>span:nth-child(2){flex:1;min-width:0}
@@ -443,11 +444,11 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 const KANJI_GRADES=[
   "一右下空見左字手出小上人正石先大中二入白力学年文目口山生気名",
   "引何家画回外角間強形言原後語交合黄黒今作止思弱少場色心数切前多直通点同道読内売番分歩方明門用理考星広自教記近牛線丸体知",
-  "悪安央開階起局始持式実取終集所勝身真深全相想族打対代第題定度動表負物返放面問由予葉漢決次部練習暗両流追守反受意横注苦転事",
-  "以覚機共好候最残試種初説戦選側置低得敗付夫別辺変法末無良例連続告印差士失型録完成順位類不材周結果案",
-  "価解確禁険減個再示序接設則損断判比評保増質応余防略利備準許逆条件移責識採程",
+  "悪安央開階起局始持式実取終集所勝身真深全相想族打対代第題定度動表負物返放面問由予葉漢決次部練習暗両流追守反受意横注苦転事登業",
+  "以覚機共好候最残試種初説戦選側置低得敗付夫別辺変法末無良例連続告印差士失型録完成順位類不材周結果案卒",
+  "価解確禁険減個再示序接設則損断判比評保増質応余防略利備準許逆条件移責識採程復件",
   "沿割危収視探段値認補宝枚優欲論善覧片難",
-  "丈伸偶戻扱挑斜替狙献癖盤端緒罠詰貪践較逃違避隣渡裕含絞押兎占拠壁攻般典埋挟奇途添"
+  "丈伸偶戻扱挑斜替狙献癖盤端緒罠詰貪践較逃違避隣渡裕含絞押兎占拠壁攻般典埋挟奇途添隔"
 ];
 const KANJI_GRADE={};
 KANJI_GRADES.forEach((s,i)=>{for(const ch of s)KANJI_GRADE[ch]=i+1;});
@@ -493,6 +494,9 @@ const WORD_READINGS={
   "奇数":"き|すう","石差":"せき|さ","弱点":"じゃく|てん","手順":"て|じゅん","最善":"さい|ぜん","次善":"じ|ぜん",
   "結果":"けっ|か","条件":"じょう|けん","読み切":"よ|き","数え":"かぞ","割り込":"わ|こ","集まり":"あつ",
   "分かれ":"わ","空き":"あ","攻める":"せ","辺":"へん","形":"かたち","最後の":"さい|ご",
+  "復習":"ふく|しゅう","今日":"きょう|","明日":"あした|","卒業":"そつ|ぎょう",
+  "間隔":"かん|かく","出題":"しゅつ|だい","登録":"とう|ろく","次回":"じ|かい",
+  "予定":"よ|てい","対応":"たい|おう","件数":"けん|すう","残り":"のこ",
   "途中":"と|ちゅう","案内":"あん|ない","採点":"さい|てん","程度":"てい|ど",
   "得だ":"とく","得を":"とく","得する":"とく","人が得":"ひと|とく",
   "減ら":"へ","実質":"じっ|しつ","連続":"れん|ぞく","中盤":"ちゅう|ばん","中心":"ちゅう|しん",
@@ -1198,6 +1202,197 @@ function mistakePanelHTML(){
   </section>`;
 }
 
+/* ================= review queue (復習出題・間隔反復) ================= */
+/* 間隔は1日→3日→7日→14日→30日。正解で次の間隔へ、間違いで1日に戻る。
+   30日の復習に正解したら卒業（キューから外す）。日付は端末のローカル日付で判定する */
+const REVIEW_INTERVALS=[1,3,7,14,30];
+const REVIEW_TAG_REASONS={
+  "すみは宝物":{kids:"取れるすみは、もう返されない宝物だよ。",normal:"角は確定石になるので、取れる角はまず取ります。",detail:"角は確定石の起点で、辺へ確定石を伸ばせます。"},
+  "すみのとなりは罠":{kids:"すみが空いているとき、となりは相手へのプレゼントだよ。",normal:"空いた角の隣は、相手に角を献上しやすい手です。",detail:"空き角のX・C打ちは角献上の道を作ります（辺がつながる場合は例外）。"},
+  "たくさん取るな":{kids:"はじめは少なく返すと、相手に場所をあげにくいよ。",normal:"序盤は少なく返す手が、相手の場所を増やしません。",detail:"開放度の小さい手で機動力を保ち、石数で判断しません。"},
+  "相手の場所を減らせ":{kids:"打ったあと、相手の置ける場所が少ない手が強いよ。",normal:"相手の合法手を減らす手が強い手です。",detail:"機動力の差を広げ、合法手0でパスを取るのが狙いです。"},
+  "決まった形":{kids:"定石の形をなぞると、理由が見えてくるよ。",normal:"定石は考え方の集まりなので、理由で覚えます。",detail:"定石の手は開放度と機動力の考え方で説明できます。"},
+  "辺の形":{kids:"辺の形は、すみと辺がつながるかで強さが変わるよ。",normal:"辺の形は、角と辺がどうつながるかで強さが変わります。",detail:"山・ウイング・ブロック・ストナーなど、辺の形で角の取り合いが決まります。"},
+  "最後に打つ人が得":{kids:"1つ・3つの空きから打つと、最後の1手を自分が打てるよ。",normal:"奇数個の空きエリアから打つと、最後の1手を自分が打てます。",detail:"偶数理論で空きエリアの偶奇を見て、最後の1手を取りにいきます。"},
+  "最後は数える":{kids:"空きが少なくなったら、最後まで数えて打とう。",normal:"空きが少なくなったら、最後まで読んで石差を数えます。",detail:"空き8マス程度からは完全読みで石差を比べます。"}
+};
+/* パターン集で見た形の復習問題。答えは盤面で検証済みの手
+   （勝ちやすい形はその形を活かす手、負けやすい形は攻める手／苦しい中での手） */
+const PATTERN_REVIEW={
+  mountain:{color:"B",answer:"a1",tag:"山",lesson:6,reason:{
+    kids:"山があると白は両すみに置けないから、黒はa1のすみを取れるよ。",
+    normal:"山（辺6マス）があるため白は両角に入れず、黒はa1を取れます。",
+    detail:"山はb1〜g1の6マス占拠で、白の合法手にa1・h1がなく、黒a1が確定石になります。"}},
+  "corner-edge":{color:"B",answer:"c7",tag:"確定石",lesson:1,reason:{
+    kids:"a1からf1は返されない宝物で、c7に置くと相手の置ける場所がいちばん少なくなるよ。",
+    normal:"a1〜f1は確定石で、c7は相手の合法手を一番少なくします。",
+    detail:"a1〜f1が確定石で、c7は返し2枚・相手の合法手15か所と最小です。"}},
+  center:{color:"B",answer:"h4",tag:"中割り・機動力",lesson:4,reason:{
+    kids:"黒の石は少なくても置ける場所が多くて、h4に置くと白の場所は4か所になるよ。",
+    normal:"石数が少なくても合法手が多く、h4で白の合法手を4か所に減らせます。",
+    detail:"中割りで機動力を保つ形で、h4は返し1枚・相手の合法手4か所です（a2も4か所ですが角a1を渡します）。"}},
+  parity:{color:"B",answer:"g8",tag:"偶数理論",lesson:7,reason:{
+    kids:"空きの数を数えると、g8から打つと最後の1手も黒が打てるよ。",
+    normal:"空きエリアの偶奇を見ると、g8から打つと最後の1手を黒が打てます。",
+    detail:"偶数理論の終盤で、完全読みの最善はg8、黒41対白23になります。"}},
+  wing:{color:"W",answer:"h1",tag:"ウイング",lesson:6,reason:{
+    kids:"ウイングはg1が空いているのが弱点で、白にh1のすみを取られちゃうよ。",
+    normal:"ウイングは空いたg1が弱点で、白h1の角から攻められます。",
+    detail:"ウイング（辺5マス）は残りのCマスg1が弱点で、白h1からウイング攻めを受けます。"}},
+  block:{color:"W",answers:["a1","h1"],tag:"ピュアブロック",lesson:6,reason:{
+    kids:"ピュアブロックは、白に両すみを取られると辺が返されちゃうよ。",
+    normal:"ピュアブロックは両角を取られると、辺の石をまとめて返されます。",
+    detail:"ピュアブロックはToF攻めを受け、まず白がa1・h1の両角を狙います。"}},
+  stoner:{color:"W",answers:["a1","h1"],tag:"ストナー",lesson:6,reason:{
+    kids:"片方だけC打ちだと、白に両すみを取られちゃうよ。",
+    normal:"片方だけC打ちはストナー攻めを受け、両角を取られます。",
+    detail:"片方だけC打ちした形はストナー攻めを受け、白a1・h1の両角が狙われます。"}},
+  wall:{color:"B",answer:"d1",tag:"壁・機動力",lesson:3,reason:{
+    kids:"取りすぎて壁になると、黒の置ける場所は2か所だけになっちゃうよ。",
+    normal:"取りすぎた壁では、黒の合法手が2か所しかありません。",
+    detail:"壁の形で黒22枚・白8枚でも合法手は黒2か所・白23か所で、d1の方が相手の合法手が少なくなります。"}}
+};
+function localDateStr(d){
+  const p=n=>String(n).padStart(2,"0");
+  return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());
+}
+function todayStr(){return localDateStr(new Date());}
+function addDaysStr(base,days){
+  const[y,m,d]=base.split("-").map(Number);
+  return localDateStr(new Date(y,m-1,d+days));
+}
+function dateLabel(s){
+  const[,m,d]=s.split("-").map(Number);
+  return m+"月"+d+"日";
+}
+const boardToString=board=>board.flat().map(c=>c||".").join("");
+function boardFromString(s){
+  const cells=[...s].map(c=>c==="B"||c==="W"?c:null);
+  return Array.from({length:8},(_,y)=>cells.slice(y*8,y*8+8));
+}
+const isCoordStr=s=>typeof s==="string"&&/^[a-h][1-8]$/.test(s);
+function sanitizeReviewItem(it){
+  if(!it||typeof it!=="object")return null;
+  if(!/^[BW.]{64}$/.test(it.board||""))return null;
+  if(it.color!=="B"&&it.color!=="W")return null;
+  if(!isCoordStr(it.answer))return null;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(it.due||""))return null;
+  const board=boardFromString(it.board);
+  if(!legalMoves(board,it.color).some(m=>coord(m.x,m.y)===it.answer))return null;
+  const reason=(it.reason&&typeof it.reason==="object")?it.reason:{};
+  const str=v=>typeof v==="string"&&v?v:null;
+  return{
+    id:String(it.id||it.source+"-"+it.board+it.color+it.answer),
+    source:["lesson","review","pattern","joseki"].includes(it.source)?it.source:"lesson",
+    title:str(it.title)||"復習問題",
+    board:it.board,color:it.color,answer:it.answer,
+    answers:Array.isArray(it.answers)?it.answers.filter(isCoordStr):null,
+    candidates:Array.isArray(it.candidates)&&it.candidates.length>=2
+      ?it.candidates.filter(isCoordStr):null,
+    trap:isCoordStr(it.trap)?it.trap:null,
+    accept:["exact","avoid","good"].includes(it.accept)?it.accept:"exact",
+    tag:str(it.tag)||"考え方",
+    reason:{kids:str(reason.kids)||str(reason.normal)||"",
+      normal:str(reason.normal)||str(reason.kids)||"",
+      detail:str(reason.detail)||str(reason.normal)||str(reason.kids)||""},
+    lessonStage:Number.isInteger(it.lessonStage)&&it.lessonStage>=1&&it.lessonStage<=8
+      ?it.lessonStage:1,
+    patternKey:str(it.patternKey),
+    stage:Number.isInteger(it.stage)?Math.min(4,Math.max(0,it.stage)):0,
+    due:it.due,
+    created:/^\d{4}-\d{2}-\d{2}$/.test(it.created||"")?it.created:it.due
+  };
+}
+function reviewQueue(){
+  const raw=Array.isArray(progress.reviewQueue)?progress.reviewQueue:[];
+  const items=raw.map(sanitizeReviewItem).filter(Boolean);
+  progress.reviewQueue=items;
+  return items;
+}
+function dueReviewItems(){
+  const today=todayStr();
+  return reviewQueue().filter(it=>it.due<=today)
+    .sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:(a.created<b.created?-1:1));
+}
+function nextReviewDue(){
+  const items=reviewQueue().slice().sort((a,b)=>a.due<b.due?-1:1);
+  return items.length?items[0].due:null;
+}
+/* 復習キューへ登録する。同じ局面・同じ正解手は1つにまとめる。
+   間違えた／悪手を打った場合は間隔を1日に戻し、形を見ただけの場合は予定を変えない */
+function registerReview(item,resetSchedule){
+  const boardStr=typeof item.board==="string"?item.board:boardToString(item.board);
+  const board=boardFromString(boardStr);
+  if(!legalMoves(board,item.color).some(m=>coord(m.x,m.y)===item.answer))return null;
+  const queue=reviewQueue();
+  const existing=queue.find(it=>it.source===item.source&&it.board===boardStr
+    &&it.color===item.color&&it.answer===item.answer);
+  const today=todayStr();
+  if(existing){
+    if(resetSchedule){existing.stage=0;existing.due=addDaysStr(today,REVIEW_INTERVALS[0]);}
+    saveProgress();
+    return existing;
+  }
+  let hash=0;
+  const key=item.source+boardStr+item.color+item.answer;
+  for(let i=0;i<key.length;i++)hash=((hash<<5)-hash+key.charCodeAt(i))|0;
+  const entry=sanitizeReviewItem({...item,board:boardStr,
+    id:item.source+"-"+(hash>>>0).toString(36),
+    stage:0,due:addDaysStr(today,REVIEW_INTERVALS[0]),created:today});
+  if(!entry)return null;
+  queue.push(entry);
+  progress.reviewQueue=queue;
+  saveProgress();
+  return entry;
+}
+function registerLessonReview(stageNo,stepData){
+  const s=STAGES[stageNo];
+  const tag=s.card.name;
+  const base={source:"lesson",title:`Stage ${stageNo}「${s.title}」`,
+    board:parseBoard(stepData.board),color:stepData.color,tag,
+    reason:REVIEW_TAG_REASONS[tag],lessonStage:stageNo};
+  if(stepData.type==="avoid"){
+    const advice=adviceFor(base.board,stepData.color);
+    if(!advice)return;
+    registerReview({...base,answer:coord(advice.move.x,advice.move.y),
+      trap:stepData.trap,accept:"avoid"},true);
+  }else if(stepData.type==="compare"){
+    registerReview({...base,answer:stepData.answer,
+      candidates:stepData.candidates.slice(),accept:"exact"},true);
+  }else{
+    registerReview({...base,answer:stepData.answer,accept:"exact"},true);
+  }
+}
+function registerPatternReview(p){
+  const def=PATTERN_REVIEW[p.key];
+  if(!def)return;
+  registerReview({source:"pattern",title:`パターン集「${p.name}」`,
+    board:parseBoard(p.board),color:def.color,
+    answer:def.answer||def.answers[0],answers:def.answers||null,
+    accept:"exact",tag:def.tag,reason:def.reason,
+    lessonStage:def.lesson,patternKey:p.key},false);
+}
+function reviewCardHTML(){
+  const due=dueReviewItems().length;
+  const next=nextReviewDue();
+  const sub=due>0
+    ?T({kids:`今日の分が${due}問あるよ。1回に最大5問だよ。`,
+        normal:`今日の復習が${due}問あります。1回に最大5問です。`,
+        detail:`期限が来た復習が${due}問あります。間隔は1日→3日→7日→14日→30日で、1回に最大5問です。`})
+    :next
+    ?T({kids:`今日の復習はないよ。つぎは${dateLabel(next)}だよ。`,
+        normal:`今日の復習はありません。次回は${dateLabel(next)}です。`,
+        detail:`今日の復習はありません。次回の予定は${dateLabel(next)}です。`})
+    :T({kids:"今日の復習はないよ。間違えた問題や見た形が、ここに集まるよ。",
+        normal:"今日の復習はありません。間違えた問題や見た形がここに集まります。",
+        detail:"今日の復習はありません。レッスンの間違い・ふりかえりの悪手・見た形が登録されます。"});
+  return `<button type="button" class="stage-card review-card" id="go-review">
+    <span class="stage-num">復習</span>
+    <span><h2>今日の復習</h2><p>${esc(sub)}</p></span>
+    <span class="meta"><span class="stamp ${due>0?"":"todo"}">${due>0?due+"問":"なし"}</span></span>
+  </button>`;
+}
+
 /* ================= home ================= */
 function showHome(){
   clearTimers();document.body.classList.remove("compact-board");
@@ -1221,7 +1416,7 @@ function showHome(){
         normal:"考え方を1つずつ身につける道場です。間違えても減点はありません。",
         detail:"同じ問題・同じ盤で、説明の深さだけを切り替えられます。入門から定石・偶数理論・詰めへつなぐ段階カリキュラムの試作です。"}))}</p>
     </div>
-    <div class="stage-list">${cards}
+    <div class="stage-list">${reviewCardHTML()}${cards}
       <button type="button" class="stage-card" id="go-patterns">
         <span class="stage-num">形</span>
         <span><h2>パターン集</h2><p>${esc(T({kids:"勝ちやすい形と、負けやすい形を見てみよう。そのまま続けて打てるよ",normal:"勝ちやすい形・負けやすい形の盤面と理由。その局面から続けて打てます",detail:"辺の形・機動力・偶数理論など、既存戦略で知られる形の局面集。負けやすい形は不利になる流れを再生できます"}))}</p></span>
@@ -1238,6 +1433,7 @@ function showHome(){
       normal:"「よみかた」で説明の深さを切り替えられます。問題と盤は同じです。",
       detail:"説明レイヤーはこども／ふつう／くわしくの3段階。局面・正解は共通で、言葉と数値だけが変わります。"}))}</p>`;
   bindTopbar(null,showHome);
+  document.getElementById("go-review").addEventListener("click",startReviewSession);
   document.querySelectorAll("[data-stage]").forEach(b=>b.addEventListener("click",()=>startStage(+b.dataset.stage)));
   document.getElementById("go-patterns").addEventListener("click",()=>showPatternList());
   document.getElementById("go-game").addEventListener("click",()=>showGameSetup());
@@ -1372,6 +1568,7 @@ function onLessonTap(x,y){
   const view={last:moveKey(move),placed:moveKey(move),flipped};
 
   if(st.type==="avoid"&&coord(x,y)===st.trap){
+    registerLessonReview(lesson.stageNo,st);
     lesson.board=played;lesson.phase="busy";lesson.guide={kids:"あっ……",normal:"あっ……",detail:"あっ……"};
     renderStep(view);
     later(()=>{
@@ -1386,6 +1583,7 @@ function onLessonTap(x,y){
     return;
   }
   const correct=st.type==="avoid"?true:coord(x,y)===st.answer;
+  if(!correct)registerLessonReview(lesson.stageNo,st);
   lesson.board=played;
   lesson.phase=correct?"clear":"retry";
   lesson.guide=correct?st.ok:st.ng;
@@ -1434,6 +1632,7 @@ function answerCompare(move){
   lesson.compareRows=rows;
   document.body.classList.add("compact-board");
   const correct=coord(move.x,move.y)===st.answer;
+  if(!correct)registerLessonReview(lesson.stageNo,st);
   lesson.board=applyMove(lesson.board,move,st.color);
   lesson.phase=correct?"clear":"retry";
   lesson.guide=correct?(st.ok||COMPARE_TEXT.ok):(st.ng||COMPARE_TEXT.ng);
@@ -1496,6 +1695,7 @@ function finishTsume(view){
   const c=counts(lesson.board);
   const diff=c.B-c.W;
   const correctFirst=lesson.tsume.first===st.answer;
+  if(!correctFirst)registerLessonReview(lesson.stageNo,st);
   lesson.tsume.done=true;
   lesson.phase="tsumeDone";
   document.body.classList.add("compact-board");
@@ -1783,6 +1983,7 @@ function showPatternList(){
 function showPatternDetail(key){
   clearTimers();patternReplay=null;document.body.classList.add("compact-board");
   const p=patternByKey(key);
+  registerPatternReview(p);
   const board=parseBoard(p.board);
   const c=counts(board);
   const nums=T({
@@ -2100,6 +2301,11 @@ function playMove(move){
       line.idx++;
       if(line.idx>=JOSEKI_COURSES[line.course].moves.length)line.active=false;
     }else{
+      if(humanMove&&expected)registerReview({source:"joseki",
+        title:`定石「${JOSEKI_COURSES[line.course].name}」`,
+        board:game.board,color:color,answer:expected.coord,accept:"exact",
+        tag:expected.tag,reason:REVIEW_TAG_REASONS[expected.tag],
+        lessonStage:5},true);
       if(humanMove&&expected)game.deviationNote={
         kids:`定石は${expected.coord}だったよ。でも考え方は同じ「${expected.tag}」だよ。`,
         normal:`定石は${expected.coord}でした。でも考え方は同じ「${expected.tag}」です。`,
@@ -2284,6 +2490,14 @@ function analyzeGame(){
     for(const t of game.reviewCountedTypes)progress.mistakes[t]++;
     saveProgress();
     game.reviewCounted=true;
+    for(const e of selected.filter(en=>en.loss>=18&&en.type)){
+      const typeInfo=MISTAKE_TYPES.find(t=>t.key===e.type);
+      registerReview({source:"review",title:"ふりかえりの局面",
+        board:e.board,color:e.color,
+        answer:coord(e.advice.move.x,e.advice.move.y),accept:"good",
+        tag:e.advice.tag,reason:REVIEW_TAG_REASONS[e.advice.tag],
+        lessonStage:typeInfo?typeInfo.stage:1},true);
+    }
   }
   return game.reviewAnalysis;
 }
@@ -2510,6 +2724,225 @@ function onReviewRetryTap(x,y){
       flipped:new Set(reply.flips.map(([fx,fy])=>fx+","+fy)),
       flash:cornerReply?moveKey(reply):null});
   },800);
+}
+
+/* ================= review session (今日の復習) ================= */
+let reviewSession=null; // {ids, idx, phase, board, guide, resultHTML, correctCount, graduatedCount}
+function startReviewSession(){
+  clearTimers();modalRoot.innerHTML="";
+  const due=dueReviewItems().slice(0,5);
+  if(!due.length){showReviewEmpty();return;}
+  reviewSession={ids:due.map(it=>it.id),idx:0,phase:"play",
+    board:null,guide:null,resultHTML:"",correctCount:0,graduatedCount:0,view:{}};
+  beginReviewQuestion();
+}
+function reviewItem(){
+  const id=reviewSession.ids[reviewSession.idx];
+  return reviewQueue().find(it=>it.id===id)||null;
+}
+function reviewQuestionGuide(it){
+  const turn=colorName(it.color);
+  const sourceText={
+    lesson:{kids:`${it.title}の問題だよ。`,normal:`${it.title}の問題です。`,detail:`${it.title}の復習問題です。`},
+    review:{kids:"対局のふりかえりの局面だよ。",normal:"対局のふりかえりの局面です。",detail:"ふりかえりで見つかった悪手の局面です。"},
+    pattern:{kids:`${it.title}の形だよ。`,normal:`${it.title}の形です。`,detail:`${it.title}の形の復習問題です。`},
+    joseki:{kids:`${it.title}の局面だよ。`,normal:`${it.title}の局面です。`,detail:`${it.title}から外れた局面です。`}
+  }[it.source];
+  const ask=it.candidates
+    ?{kids:`${turn}の番。きいろの${it.candidates.length}つから選んでね。`,
+      normal:`${turn}番。黄色の${it.candidates.length}候補から選んでください。`,
+      detail:`${turn}番。黄色の${it.candidates.length}候補から、正解手を選んでください。`}
+    :it.accept==="avoid"
+    ?{kids:`${turn}の番。罠を避けて置いてみよう。`,
+      normal:`${turn}番。罠を避けて打ってください。`,
+      detail:`${turn}番。角献上になる手を避けて打ってください。`}
+    :{kids:`${turn}の番。おすすめ手を探してみよう。`,
+      normal:`${turn}番。おすすめ手を探してください。`,
+      detail:`${turn}番。考え方「${it.tag}」のおすすめ手を探してください。`};
+  return{kids:sourceText.kids+ask.kids,normal:sourceText.normal+ask.normal,
+    detail:sourceText.detail+ask.detail};
+}
+function beginReviewQuestion(){
+  const it=reviewItem();
+  if(!it){finishReviewSession();return;}
+  reviewSession.phase="play";
+  reviewSession.board=boardFromString(it.board);
+  reviewSession.guide=reviewQuestionGuide(it);
+  reviewSession.resultHTML="";
+  document.body.classList.add("compact-board");
+  renderReviewSession({});
+}
+function renderReviewSession(view){
+  reviewSession.view=view;
+  const it=reviewItem();
+  if(!it){finishReviewSession();return;}
+  const total=reviewSession.ids.length;
+  const legal=reviewSession.phase==="play"&&!it.candidates
+    ?keySet(legalMoves(reviewSession.board,it.color)):null;
+  const cand=reviewSession.phase==="play"&&it.candidates
+    ?new Set(it.candidates.map(c=>("abcdefgh".indexOf(c[0]))+","+(+c[1]-1))):null;
+  let controls="";
+  if(reviewSession.phase==="play")
+    controls=`<button type="button" class="btn" id="review-hint-btn">ヒント</button>
+      <button type="button" class="btn" id="review-quit-btn">今日はここまで</button>`;
+  else if(reviewSession.phase==="answered")
+    controls=`<button type="button" class="btn primary" id="review-next-btn">${reviewSession.idx>=total-1?"おわりへ":"つぎへ"}</button>
+      <button type="button" class="btn" id="review-lesson-btn">Stage ${it.lessonStage}「${esc(STAGES[it.lessonStage].title)}」を見る</button>
+      <button type="button" class="btn" id="review-quit-btn">ホーム</button>`;
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML(`今日の復習 ${reviewSession.idx+1}/${total}`,T(reviewSession.guide),reviewSession.idx,total)}
+    <div class="board-zone">${boardHTML(reviewSession.board,{
+      legal,candidates:cand,advice:view.advice,
+      last:view.last,placed:view.placed,flipped:view.flipped,
+      showCoords:layer!=="kids"})}</div>
+    ${reviewSession.phase==="answered"?`<div class="reason-panel">
+      <span class="type-tag">考え方「${esc(it.tag)}」</span><br>${esc(T(it.reason))}</div>`:""}
+    <div class="controls">${controls}</div>`;
+  bindTopbar(showHome,()=>renderReviewSession(reviewSession.view));
+  bindBoard(onReviewSessionTap);
+  const hint=document.getElementById("review-hint-btn");
+  if(hint)hint.addEventListener("click",()=>{
+    reviewSession.guide={kids:`考え方は「${it.tag}」だよ。`,
+      normal:`考え方は「${it.tag}」です。`,
+      detail:`考え方は「${it.tag}」。${it.reason.detail}`};
+    renderReviewSession(reviewSession.view);
+  });
+  const next=document.getElementById("review-next-btn");
+  if(next)next.addEventListener("click",()=>{
+    reviewSession.idx++;
+    if(reviewSession.idx>=total)finishReviewSession();
+    else beginReviewQuestion();
+  });
+  const lessonBtn=document.getElementById("review-lesson-btn");
+  if(lessonBtn)lessonBtn.addEventListener("click",()=>startStage(it.lessonStage));
+  const quit=document.getElementById("review-quit-btn");
+  if(quit)quit.addEventListener("click",showHome);
+}
+function onReviewSessionTap(x,y){
+  if(!reviewSession||reviewSession.phase!=="play")return;
+  const it=reviewItem();
+  if(!it)return;
+  const board=boardFromString(it.board);
+  const move=legalMoves(board,it.color).find(m=>m.x===x&&m.y===y);
+  if(it.candidates&&!it.candidates.includes(coord(x,y))){
+    reviewSession.guide={kids:"きいろの候補から選んでね。",
+      normal:"黄色の候補から選んでください。",
+      detail:"黄色で示した候補から選んでください。"};
+    renderReviewSession({});return;
+  }
+  if(!move){
+    reviewSession.guide={kids:"そこには置けないよ。点のある場所から選んでね。",
+      normal:"そこには置けません。点の場所から選んでください。",
+      detail:"合法手ではありません。点のマスから選んでください。"};
+    renderReviewSession({});return;
+  }
+  const playedCoord=coord(x,y);
+  let correct;
+  if(it.accept==="avoid")correct=playedCoord!==it.trap;
+  else if(it.accept==="good"){
+    const a=analyzeMove(board,it.color,{x,y});
+    correct=!!a&&(a.isAdvice||(a.loss<18&&!a.givesAvoidable&&!a.missedCorner));
+  }else correct=(it.answers||[it.answer]).includes(playedCoord);
+  /* 間隔の更新：正解で次へ、間違いで1日に戻る。30日に正解したら卒業 */
+  const queue=reviewQueue();
+  const entry=queue.find(q=>q.id===it.id);
+  const today=todayStr();
+  let graduated=false,nextInterval=null;
+  if(entry){
+    if(correct&&entry.stage>=REVIEW_INTERVALS.length-1){
+      progress.reviewQueue=queue.filter(q=>q.id!==it.id);
+      graduated=true;
+    }else if(correct){
+      entry.stage++;
+      nextInterval=REVIEW_INTERVALS[entry.stage];
+      entry.due=addDaysStr(today,nextInterval);
+      progress.reviewQueue=queue;
+    }else{
+      entry.stage=0;
+      entry.due=addDaysStr(today,REVIEW_INTERVALS[0]);
+      progress.reviewQueue=queue;
+    }
+    saveProgress();
+  }
+  if(correct)reviewSession.correctCount++;
+  if(graduated)reviewSession.graduatedCount++;
+  reviewSession.phase="answered";
+  reviewSession.board=applyMove(board,move,it.color);
+  const answerText=(it.answers||[it.answer]).join("か");
+  reviewSession.guide=correct
+    ?graduated
+      ?{kids:"卒業だよ！30日後の復習も解けたね。すごい！この問題はもう出てこないよ。",
+        normal:"卒業です。30日後の復習にも正解しました。この問題はキューから外れます。",
+        detail:"卒業です。30日の間隔でも正解したため、この問題をキューから外しました。"}
+      :{kids:`解けたね！すごい！つぎは${nextInterval}日後に出るよ。`,
+        normal:`解けました。次回は${nextInterval}日後に出題します。`,
+        detail:`正解です。間隔を${nextInterval}日に伸ばし、次回は${dateLabel(addDaysStr(today,nextInterval))}に出題します。`}
+    :{kids:`大丈夫、また明日出てくるよ。正解は${answerText}だったよ。`,
+      normal:`大丈夫です。明日また出題します。正解は${answerText}でした。`,
+      detail:`不正解のため間隔を1日に戻し、明日再出題します。正解は${answerText}でした。`};
+  const answerXY=("abcdefgh".indexOf(it.answer[0]))+","+(+it.answer[1]-1);
+  renderReviewSession({last:moveKey(move),placed:moveKey(move),
+    flipped:new Set(move.flips.map(([fx,fy])=>fx+","+fy)),
+    advice:!correct&&it.accept!=="good"?answerXY:null});
+}
+function finishReviewSession(){
+  clearTimers();
+  document.body.classList.remove("compact-board");
+  const total=reviewSession?reviewSession.ids.length:0;
+  const correct=reviewSession?reviewSession.correctCount:0;
+  const graduated=reviewSession?reviewSession.graduatedCount:0;
+  const remaining=dueReviewItems().length;
+  const next=nextReviewDue();
+  const guide={
+    kids:`今日の復習おわり！${total}問中${correct}問解けたよ。${graduated?graduated+"問が卒業したよ。すごい！":""}`,
+    normal:`今日の復習は終わりです。${total}問中${correct}問正解しました。${graduated?graduated+"問が卒業しました。":""}`,
+    detail:`復習セッション終了。${total}問中${correct}問正解、卒業${graduated}問です。`};
+  const note=remaining>0
+    ?T({kids:`今日の分があと${remaining}問あるよ。続けてやってもいいし、明日でも大丈夫だよ。`,
+        normal:`今日の分があと${remaining}問あります。続けても、明日でも大丈夫です。`,
+        detail:`期限が来ている復習があと${remaining}問あります。1回最大5問のため、続けるか明日でも構いません。`})
+    :next
+    ?T({kids:`つぎの復習は${dateLabel(next)}だよ。その日になったら、また見てみてね。`,
+        normal:`次回の復習は${dateLabel(next)}です。`,
+        detail:`次回の出題予定は${dateLabel(next)}です。`})
+    :T({kids:"復習の問題は全部卒業したよ。すごいね！",
+        normal:"復習の問題はすべて卒業しました。",
+        detail:"キューは空です。すべての問題が卒業しました。"});
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML("今日の復習",T(guide),total,total,"static")}
+    <div class="thought-card">
+      <div class="label">復習おわり</div>
+      <h2>${correct}/${total}問${graduated?"・卒業"+graduated+"問":""}</h2>
+      <p>${esc(note)}</p>
+    </div>
+    <div class="controls">
+      ${remaining>0?`<button type="button" class="btn primary" id="review-more-btn">つづけて5問</button>`:""}
+      <button type="button" class="btn ${remaining>0?"":"primary"}" id="review-home-btn">ホーム</button>
+    </div>`;
+  bindTopbar(showHome,finishReviewSession);
+  const more=document.getElementById("review-more-btn");
+  if(more)more.addEventListener("click",startReviewSession);
+  document.getElementById("review-home-btn").addEventListener("click",showHome);
+  if(reviewSession)reviewSession.phase="finished";
+}
+function showReviewEmpty(){
+  clearTimers();
+  document.body.classList.remove("compact-board");
+  const next=nextReviewDue();
+  const guide=next
+    ?{kids:`今日の復習はないよ。つぎは${dateLabel(next)}だよ。その日になったら、また見てみてね。`,
+      normal:`今日の復習はありません。次回は${dateLabel(next)}です。`,
+      detail:`今日の復習はありません。次回の出題予定は${dateLabel(next)}です。`}
+    :{kids:"今日の復習はないよ。レッスンで間違えた問題や、見た形がここに集まるよ。",
+      normal:"今日の復習はありません。レッスンで間違えた問題や、見た形がここに集まります。",
+      detail:"今日の復習はありません。レッスンの間違い・ふりかえりの悪手・見た形が登録されます。"};
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML("今日の復習",T(guide),0,0,"static")}
+    <div class="controls">
+      <button type="button" class="btn primary" id="review-home-btn">ホーム</button>
+    </div>`;
+  bindTopbar(showHome,showReviewEmpty);
+  document.getElementById("review-home-btn").addEventListener("click",showHome);
 }
 
 showHome();
