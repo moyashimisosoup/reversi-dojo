@@ -88,7 +88,7 @@ ruby rt{font-size:.52em;font-weight:700;letter-spacing:0}
   background:radial-gradient(circle at 35% 30%,#5a6468,var(--stone-b) 65%);color:#fff;
 }
 .stage-card.game-card .stage-num{background:radial-gradient(circle at 35% 30%,#ffffff,#d9dcd2 70%);color:#26312b;border:2px solid var(--line)}
-.stage-card h2{margin:0 0 3px;font-size:1.22rem;font-family:"Zen Maru Gothic",sans-serif}
+.stage-card h2{margin:0 0 3px;font-size:1.22rem;line-height:1.5;font-family:"Zen Maru Gothic",sans-serif}
 .stage-card p{margin:0;color:var(--sub);font-weight:700;font-size:.92rem;line-height:1.55}
 .stage-card>span:nth-child(2){flex:1;min-width:0}
 .stage-card .meta{margin-left:auto;flex:none;text-align:center;max-width:118px}
@@ -272,6 +272,20 @@ body.compact-board{--board-size:min(94vw,520px,calc(100dvh - 440px))}
 .bad-body .bad-reason{display:block;color:var(--sub);font-size:.92rem}
 .bad-go{flex:none;color:var(--accent);font-weight:900;white-space:nowrap}
 .course-list{display:grid;gap:14px;margin-top:16px}
+.pattern-heading{
+  font-family:"Zen Maru Gothic",sans-serif;font-size:1.25rem;margin:22px 4px 10px;
+}
+.pattern-list{display:grid;gap:12px}
+.pattern-card .stage-num{font-size:1.35rem}
+.pattern-card.lose-card .stage-num{
+  background:radial-gradient(circle at 35% 30%,#ffffff,#d9dcd2 70%);color:#26312b;border:2px solid var(--line);
+}
+.pattern-meta{
+  margin:14px auto 0;max-width:520px;background:var(--panel);border:2px solid var(--line);
+  border-radius:16px;padding:10px 16px;box-shadow:var(--shadow);font-weight:700;line-height:1.7;
+}
+.pattern-meta .type-tag{color:var(--accent);font-weight:900}
+.pattern-meta .source{color:var(--sub);font-size:.9rem}
 .reason-panel{
   margin:14px auto 0;max-width:520px;background:var(--panel);border:2px solid var(--gold);
   border-radius:16px;padding:10px 16px;box-shadow:var(--shadow);font-weight:700;line-height:1.7;
@@ -366,13 +380,13 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 /* 学年別漢字配当表に基づく配当学年（アプリ内で使う漢字のみ収録。
    配列の index+1 が学年。7 = 中学校以降・表外で、小6でもふりがなが付く） */
 const KANJI_GRADES=[
-  "一右下空見左字手出小上人正石先大中二入白力学年文目口",
-  "引何家画回外角間強形言原後語交合黄黒今作止思弱少場色心数切前多直通点同道読内売番分歩方明門用理考星広自教記近牛線丸体",
-  "悪安央開階起局始持式実取終集所勝身真深全相想族打対代第題定度動表負物返放面問由予葉漢決次部練習暗",
-  "以覚機共好候最残試種初説戦選側置低得敗付夫別辺変法末無良例連続告印差士失型録完成順位",
-  "価解確禁険減個再示序接設則損断判比評保増質応余",
-  "沿割危収視探段値認補宝枚優欲論善覧",
-  "丈伸偶戻扱挑斜替狙献癖盤端緒罠詰貪践較逃違避隣渡裕含絞押兎"
+  "一右下空見左字手出小上人正石先大中二入白力学年文目口山生気",
+  "引何家画回外角間強形言原後語交合黄黒今作止思弱少場色心数切前多直通点同道読内売番分歩方明門用理考星広自教記近牛線丸体知",
+  "悪安央開階起局始持式実取終集所勝身真深全相想族打対代第題定度動表負物返放面問由予葉漢決次部練習暗両流追守反受意横注苦転",
+  "以覚機共好候最残試種初説戦選側置低得敗付夫別辺変法末無良例連続告印差士失型録完成順位類不材周",
+  "価解確禁険減個再示序接設則損断判比評保増質応余防略利備準許逆",
+  "沿割危収視探段値認補宝枚優欲論善覧片難",
+  "丈伸偶戻扱挑斜替狙献癖盤端緒罠詰貪践較逃違避隣渡裕含絞押兎占拠壁攻般典埋挟"
 ];
 const KANJI_GRADE={};
 KANJI_GRADES.forEach((s,i)=>{for(const ch of s)KANJI_GRADE[ch]=i+1;});
@@ -408,6 +422,13 @@ const WORD_READINGS={
   "無視":"む|し","回避":"かい|ひ","最大":"さい|だい","先置き":"さき|お",
   "先手":"せん|て","後手":"ご|て","黒番":"くろ|ばん","白番":"しろ|ばん",
   "引き分け":"ひ|わ","漢字":"かん|じ","献上":"けん|じょう",
+  "勝ちやすい":"か","負けやすい":"ま","辺の形":"へん|かたち","占拠":"せん|きょ",
+  "偶数理論":"ぐう|すう|り|ろん","片方":"かた|ほう","取りすぎ":"と","流れ":"なが",
+  "追う":"お","攻め手":"せ|て","再生":"さい|せい","分類":"ぶん|るい","一言":"ひと|こと",
+  "正式用語":"せい|しき|よう|ご","一般":"いっ|ぱん","出典":"しゅっ|てん",
+  "戦略":"せん|りゃく","解説":"かい|せつ","両端":"りょう|はし","両方":"りょう|ほう",
+  "両すみ":"りょう","不利":"ふ|り","準備":"じゅん|び","反対":"はん|たい","受ける":"う","周り":"まわ","注意":"ちゅう|い","挟む":"はさ","気をつけて":"き","許す":"ゆる","逆転":"ぎゃく|てん","苦しい":"くる","題材":"だい|ざい","続けて":"つづ","一例":"いち|れい","守る":"まも","防ぐ":"ふせ","埋ま":"う","空き":"あ","返され":"かえ",
+  "入りにくい":"はい","知られ":"し","伸び":"の","止め":"と","難し":"むずか",
   "減ら":"へ","実質":"じっ|しつ","連続":"れん|ぞく","中盤":"ちゅう|ばん","中心":"ちゅう|しん",
   "予告":"よ|こく","応手":"おう|しゅ","盤面":"ばん|めん","星印":"ほし|じるし","余裕手":"よ|ゆう|しゅ","自分":"じ|ぶん","同士":"どう|し","損失":"そん|しつ","含む":"ふく","判定":"はん|てい","一覧":"いち|らん","記録":"き|ろく","練習":"れん|しゅう","解け":"と","悪く":"わる","一番":"いち|ばん","目安":"め|やす","回数":"かい|すう","全部":"ぜん|ぶ","多い":"おお","角献上":"かく|けん|じょう","角":"かど","比べ":"くら","保て":"たも","終わ":"お","兎定石":"うさぎ|じょう|せき","牛定石":"うし|じょう|せき","完成":"かん|せい","入り口":"い|ぐち","丸暗記":"まる|あん|き","順番":"じゅん|ばん","順位":"じゅん|い","負け":"ま","勝っ":"か","勝ち":"か","外れ":"はず","自動":"じ|どう"
 };
@@ -432,6 +453,9 @@ const KANJI_READING={
   解:"かい",言:"こと",設:"せっ",評:"ひょう",試:"ため",詰:"つ",認:"にん",語:"ご",説:"せつ",読:"よ",
   論:"ろん",負:"ま",貪:"どん",起:"き",践:"せん",身:"み",較:"かく",辺:"へん",返:"かえ",逃:"に",星:"ほし",印:"しるし",渡:"わた",差:"さ",広:"ひろ",決:"き",教:"おし",文:"ぶん",自:"じ",善:"ぜん",絞:"しぼ",
   通:"とお",道:"みち",目:"め",記:"き",近:"ちか",次:"つぎ",部:"ぶ",練:"れん",習:"しゅう",型:"かた",録:"ろく",覧:"らん",押:"お",口:"くち",牛:"うし",線:"せん",丸:"まる",体:"からだ",暗:"あん",完:"かん",成:"せい",順:"じゅん",位:"い",兎:"うさぎ",違:"ちが",選:"えら",避:"よ",門:"もん",開:"ひら",間:"ま",険:"けん",階:"かい",
+  山:"やま",生:"せい",知:"し",両:"りょう",流:"なが",追:"お",守:"まも",類:"るい",防:"ふせ",略:"りゃく",片:"かた",難:"むずか",
+  占:"せん",拠:"きょ",壁:"かべ",攻:"せ",般:"ぱん",典:"てん",埋:"う",挟:"はさ",
+  気:"き",反:"はん",受:"う",意:"い",横:"よこ",注:"ちゅう",苦:"くる",転:"てん",不:"ふ",材:"ざい",周:"まわ",利:"り",備:"び",準:"じゅん",許:"ゆる",逆:"ぎゃく",
   隣:"となり",集:"あつ",面:"めん",題:"だい",黄:"き",黒:"くろ",漢:"かん",学:"がく",年:"ねん"
 };
 const isKanji=ch=>ch>="一"&&ch<="鿿";
@@ -665,6 +689,147 @@ cow:{
   ]
 }
 };
+/* パターン集：解説サイトや既存戦略で一般に知られる形を、実戦局面として置ける盤面にしたもの。
+   黒の形が題材。勝ちやすい形は黒が続け、負けやすい形は白の攻め手を再生できる */
+const PATTERNS=[
+{key:"mountain",cat:"win",name:"山",turn:"W",
+  formal:"山（辺の6マス占拠）",
+  sub:{kids:"上の辺に黒が6枚。両すみは白が置けないよ",
+    normal:"辺の6マス占拠。両端の角に相手が入りにくい形",
+    detail:"山：b1〜g1の6マス占拠。両Cマスが埋まった良い形"},
+  why:{kids:"上の辺に黒が6枚ならんでるね。白は両すみに置けないし、黒はa1のすみをねらえるよ。山みたいに強い形だよ。",
+    normal:"b1からg1まで黒6枚の「山」です。白はa1・h1のどちらにも置けず、黒はa1を狙えます。辺が返されにくい良い形です。",
+    detail:"山は辺のb1〜g1を占拠した形です。この局面では白の合法手にa1・h1がなく、黒にはa1があります。ただし斜めの線が開くと角を取られることもあるので、周りの形と合わせて見ます。"},
+  board:["·●●●●●●·","·○○○○○··","·●○●○○●·","··○●○●··","·●●○●○··","··○○●●··","···●○···","········"]},
+{key:"corner-edge",cat:"win",name:"すみと辺の確定石",turn:"B",
+  formal:"確定石（角から辺へ伸びた形）",
+  sub:{kids:"a1からf1まで、もう返されないよ",
+    normal:"角から辺へ確定石が伸びた形",
+    detail:"確定石：a1〜f1が返されない形"},
+  why:{kids:"左上のすみから辺に黒がならんでるね。ここはもう返されない宝物だよ。g1に置くと白にh1を取られちゃうから、そこは気をつけてね。",
+    normal:"a1〜f1は確定石です。この6枚は最後まで残ります。g1へ伸ばすと白h1を許すので、伸ばしすぎに注意します。",
+    detail:"確定石が角から辺へ伸びた形です。a1〜f1は返されません。一方g1はC打ちで、白h1の角を許します。確定石の隣でも、空いた角の隣は危険です。"},
+  board:["●●●●●●··","●○○○○○··","·●○●○○●·","··○●○●··","·●●○●○··","··○○●●··","···●○···","········"]},
+{key:"center",cat:"win",name:"中割りで場所を減らす",turn:"W",
+  formal:"中割り・機動力",
+  sub:{kids:"黒は8枚だけ。でも白の置ける場所は4か所だよ",
+    normal:"石数は少なくても、相手の合法手が少ない形",
+    detail:"中割り・機動力：黒8枚・白19枚、合法手は黒21か所・白4か所"},
+  why:{kids:"黒は8枚しかないけど、白の置ける場所は4か所だけ。黒の置ける場所は21か所もあるよ。たくさん取るより、場所が多い方が強いんだ。",
+    normal:"黒8枚・白19枚でも、白の合法手は4か所、黒は21か所です。中割りで相手の場所を減らした、勝ちやすい形です。",
+    detail:"中割りと機動力の形です。石数は黒8・白19ですが合法手は黒21か所・白4か所で、石数で判断しない例です。白は置ける場所が少なく、悪い手に追われやすくなります。"},
+  board:["·····○··","·····○··","○○○○●○○·","··●●●●○·","··○●●○○·","··○○●○○·","·○·○··○·","········"]},
+{key:"parity",cat:"win",name:"最後に打てる終盤",turn:"B",
+  formal:"偶数理論",
+  sub:{kids:"空きは7か所。最後の1手は黒が打てるよ",
+    normal:"空き7マス、最後に打てる終盤形",
+    detail:"偶数理論：空きが1・2・4マスのエリアに分かれた終盤形"},
+  why:{kids:"空きは7か所だよ。黒から打つと、最後の1手も黒が打てるよ。すみも取れるから、石が少なくても勝ちやすいんだ。",
+    normal:"空き7マスで黒番です。空きは1・2・4マスのエリアに分かれ、最後の1手を黒が打てます。石数は黒27・白30でも逆転できます。",
+    detail:"偶数理論の終盤形です。空きはa2の1マス、g7・g8の2マス、g1・g2・h1・h2の4マスに分かれます。完全読みでは黒が最後の1手を打ち、黒41対白23になります。"},
+  board:["●○●●●●··","·○○●●○··","○○●○○●○○","○○●○○●●○","○○○○●●●●","○○○●●○●●","○●●○○●·●","○●●○○○·●"]},
+{key:"wing",cat:"lose",name:"ウイング",turn:"W",
+  formal:"ウイング・ウイング攻め",
+  sub:{kids:"上の辺に黒5枚。g1の空きが弱点だよ",
+    normal:"辺5マス占拠。空いたCマスから攻められる形",
+    detail:"ウイング：b1〜f1の5マス、g1が空き。ウイング攻めを受ける形"},
+  why:{kids:"上の辺に黒5枚あるけど、g1が空いてるね。白にh1のすみを取られると、辺が全部返されちゃうよ。",
+    normal:"b1〜f1の5枚は「ウイング」です。g1が空いているため、白h1から攻められると辺全体を返されます。",
+    detail:"ウイングは辺の5マス占拠で、残りのCマスg1が弱点です。白h1の後に黒がg1で止めても、白a1でb1〜g1の6枚が返ります。"},
+  board:["·●●●●●··","··○○○●●○","·●○●○○●·","··○●○●··","·●●○●○··","··○○●●··","···●○···","········"],
+  replay:[
+    {color:"W",coord:"h1",text:{kids:"白がh1のすみを取るよ。g2が返るね。",
+      normal:"白h1で角を取ります。g2が返ります。",
+      detail:"白h1。角を取り、g2を返します。辺の反対側に白の石ができました。"}},
+    {color:"B",coord:"g1",text:{kids:"黒がg1で止めにいくよ。でも、まだ危ないよ。",
+      normal:"黒g1で止めにいきます。でも、まだ危険です。",
+      detail:"黒g1でg2を返し直します。しかし辺b1〜g1が黒で埋まり、白a1の準備ができました。"}},
+    {color:"W",coord:"a1",text:{kids:"白a1で、辺の黒6枚が全部返っちゃった！",
+      normal:"白a1で、辺の黒6枚が全部返ります。",
+      detail:"白a1。h1の白を起点に、b1〜g1の6枚がまとめて返ります。これがウイング攻めです。"}}
+  ]},
+{key:"block",cat:"lose",name:"ピュアブロック",turn:"W",
+  formal:"ピュアブロック・ToF攻め",
+  sub:{kids:"辺4枚と、その下も黒。両すみを取られちゃう",
+    normal:"辺4マス＋中辺同色。ToFを受ける形",
+    detail:"ピュアブロック：c1〜f1とc2〜f2が同色。ToF攻めを受ける形"},
+  why:{kids:"上の辺に黒4枚、その下も黒だね。でも白に両すみを取られると、辺4枚が全部返されちゃうよ。",
+    normal:"c1〜f1とc2〜f2が黒の「ピュアブロック」です。白に両角を取られると、辺の4枚をまとめて返されます。",
+    detail:"ピュアブロックは辺4マスと中辺が同色の形です。この局面では白a1・h1の両角から、最後に白b1でc1〜f1の4枚が返るToFの流れになります。"},
+  board:["··●●●●··","·●●●●●●·","·○○●○○●·","··○●○●··","·●●○●○··","··○○●●··","···●○···","········"],
+  replay:[
+    {color:"W",coord:"a1",text:{kids:"白がa1のすみを取るよ。b2が返るね。",
+      normal:"白a1で角を取ります。b2が返ります。",
+      detail:"白a1。角を取り、斜めのb2を返します。"}},
+    {color:"B",coord:"b6",text:{kids:"黒は下で返しても、反対のすみは止められないよ。",
+      normal:"黒はb6で返しますが、反対の角は止められません。",
+      detail:"黒b6でc6・d6を返します。しかし白h1は止められません。"}},
+    {color:"W",coord:"h1",text:{kids:"白がh1のすみも取るよ。両すみが白になったね。",
+      normal:"白h1で、両角が白になりました。",
+      detail:"白h1。両角を白が取り、辺の黒4枚を挟む準備ができました。"}},
+    {color:"B",coord:"g5",text:{kids:"黒はg5で返しても、辺の形は守れないよ。",
+      normal:"黒g5で返しても、辺の形は守れません。",
+      detail:"黒g5でf5を返します。しかし白g1から辺を攻められます。"}},
+    {color:"W",coord:"g1",text:{kids:"白がg1に置くよ。辺を返す準備ができたね。",
+      normal:"白g1で、辺を返す準備ができました。",
+      detail:"白g1でf2を返します。辺c1〜f1の右側に白がそろいました。"}},
+    {color:"B",coord:"a2",text:{kids:"黒はa2で返しても、b1は止められないよ。",
+      normal:"黒a2で返しても、白b1は止められません。",
+      detail:"黒a2でb2・b3・c4・d5を返します。しかし白b1で辺が返ります。"}},
+    {color:"W",coord:"b1",text:{kids:"白b1で、辺の黒4枚が全部返っちゃった。これがToFだよ。",
+      normal:"白b1で、辺の黒4枚が全部返ります。これがToFです。",
+      detail:"白b1。g1の白を起点にc1〜f1の4枚が返り、あわせてc2・d3も返ります。これがToF攻めです。"}}
+  ]},
+{key:"stoner",cat:"lose",name:"片方だけC打ち",turn:"W",
+  formal:"ストナー攻め",
+  sub:{kids:"b1だけ黒。白に両すみを取られちゃう",
+    normal:"片方のCマスだけ打った形。ストナーを受ける",
+    detail:"ストナー：b1だけ黒でg1が空き。ストナー攻めを受ける形"},
+  why:{kids:"b1だけ黒で、g1は空いてるね。白にa1のすみを取られて、h1も止められないよ。",
+    normal:"b1だけが黒で、c1〜f1は白、g1は空きです。白a1でb1を返され、h1の角も止められません。",
+    detail:"片方だけC打ちした形で、ストナー攻めを受けます。白a1がb1を返し、黒がb2で返しても白h1の角を止められません。"},
+  board:["·●○○○○··","··○○○·●○","·●○●●○○·","··○●○●··","·●●○●○··","··○○●●··","···●○···","········"],
+  replay:[
+    {color:"W",coord:"a1",text:{kids:"白がa1のすみを取るよ。b1の黒が返されちゃった。",
+      normal:"白a1で角を取り、b1の黒が返ります。",
+      detail:"白a1。c1の白を起点に、片方だけ打ったb1が返ります。"}},
+    {color:"B",coord:"b2",text:{kids:"黒はb2で返しても、h1のすみは止められないよ。",
+      normal:"黒b2で返しても、白h1は止められません。",
+      detail:"黒b2でc3を返します。しかし白h1の角は止められません。"}},
+    {color:"W",coord:"h1",text:{kids:"白がh1のすみも取るよ。両すみが白になっちゃった。",
+      normal:"白h1で、両角が白になりました。",
+      detail:"白h1でg2を返し、両角を白が取ります。これがストナー攻めの流れです。"}}
+  ]},
+{key:"wall",cat:"lose",name:"取りすぎの壁",turn:"B",
+  formal:"壁・機動力",
+  sub:{kids:"黒22枚もあるのに、置ける場所は2か所だけ",
+    normal:"石数は多くても合法手が少ない壁",
+    detail:"壁：黒22枚・白8枚、合法手は黒2か所・白23か所"},
+  why:{kids:"黒は22枚もあるのに、置ける場所は2か所だけ。白は23か所も置けるよ。取りすぎると壁になっちゃうんだ。",
+    normal:"黒22枚・白8枚でも、黒の合法手は2か所、白は23か所です。取りすぎて壁になった負けやすい形です。",
+    detail:"取りすぎによる壁です。石数は黒22・白8ですが、機動力は黒2か所・白23か所で大きく負けています。白は角を取りながら自由に打てます。"},
+  board:["····○·○·","···●○●●·","·●●●○●··","···●○●●·","·●●●○●··","···●○●··","··●●●●●·","···○·●··"],
+  replay:[
+    {color:"B",coord:"d1",text:{kids:"黒の置ける場所はd1とf1だけ。d1に置くよ。",
+      normal:"黒の合法手はd1とf1だけです。d1に打ちます。",
+      detail:"黒d1でe2を返します。黒の合法手は最初2か所だけでした。"}},
+    {color:"W",coord:"h1",text:{kids:"白がh1のすみを取るよ。",
+      normal:"白h1で角を取ります。",
+      detail:"白h1でg2・f3を返し、角を取ります。"}},
+    {color:"B",coord:"g3",text:{kids:"黒はg3で返すけど、置ける場所はまだ少ないよ。",
+      normal:"黒g3で返しますが、合法手はまだ少ないままです。",
+      detail:"黒g3でf3・e3を返します。黒の合法手は2か所です。"}},
+    {color:"W",coord:"h8",text:{kids:"白がh8のすみも取るよ。",
+      normal:"白h8で、角をもう1つ取ります。",
+      detail:"白h8でg7・f6を返し、角を取ります。"}},
+    {color:"B",coord:"g6",text:{kids:"黒はg6で返しても、白の場所はたくさん残ってるよ。",
+      normal:"黒g6で返しても、白の合法手はたくさん残ります。",
+      detail:"黒g6でf6・e6を返します。しかし白の合法手は15か所残っています。"}},
+    {color:"W",coord:"c6",text:{kids:"白c6で壁の横を返していくよ。黒は苦しいね。",
+      normal:"白c6で壁の横を返していきます。黒は苦しい形です。",
+      detail:"白c6でd5を返します。白は自由に打てて、黒は置ける場所が少ないままです。"}}
+  ]}
+];
 const COMPARE_TEXT={
   q:{kids:"きいろの2つ、どっちがいい手だと思う？",normal:"黄色の2候補、どちらが良い手でしょう？",detail:"2候補を比較してください。石数ではなく、相手の合法手数と開放度で考えましょう。"},
   ok:{kids:"その通り！少なく返した方が、相手に場所をあげにくいんだ。",normal:"正解です。少なく返す手の方が、相手の打てる場所を増やしません。",detail:"正解です。開放度が小さく、相手の機動力を増やさない手です。"},
@@ -832,6 +997,11 @@ function showHome(){
         detail:"同じ問題・同じ盤で、説明の深さだけを切り替えられます。入門から定石・偶数理論・詰めへつなぐ段階カリキュラムの試作です。"}))}</p>
     </div>
     <div class="stage-list">${cards}
+      <button type="button" class="stage-card" id="go-patterns">
+        <span class="stage-num">形</span>
+        <span><h2>パターン集</h2><p>${esc(T({kids:"勝ちやすい形と、負けやすい形を見てみよう。そのまま続けて打てるよ",normal:"勝ちやすい形・負けやすい形の盤面と理由。その局面から続けて打てます",detail:"辺の形・機動力・偶数理論など、既存戦略で知られる形の局面集。負けやすい形は不利になる流れを再生できます"}))}</p></span>
+        <span class="meta"><span class="stamp todo">見る</span></span>
+      </button>
       <button type="button" class="stage-card game-card" id="go-game">
         <span class="stage-num">たい<br>きょく</span>
         <span><h2>たいきょく</h2><p id="game-sub">${esc(T({kids:"くせのある相手や、家族と対戦しよう。おすすめも教えてくれるよ",normal:"くせのあるAI3種・ふたり対戦・ハンデ・アドバイス付き",detail:"癖のあるAI（貪欲／角狙い／中央）・2人対戦・角ハンデ・悪手ガード・アドバイス"}))}</p></span>
@@ -844,6 +1014,7 @@ function showHome(){
       detail:"説明レイヤーはこども／ふつう／くわしくの3段階。局面・正解は共通で、言葉と数値だけが変わります。"}))}</p>`;
   bindTopbar(null,showHome);
   document.querySelectorAll("[data-stage]").forEach(b=>b.addEventListener("click",()=>startStage(+b.dataset.stage)));
+  document.getElementById("go-patterns").addEventListener("click",()=>showPatternList());
   document.getElementById("go-game").addEventListener("click",()=>showGameSetup());
   const ml=document.getElementById("mistake-lesson-btn");
   if(ml)ml.addEventListener("click",()=>startStage(topMistakeType().stage));
@@ -1187,6 +1358,136 @@ function startJosekiFree(){
   maybeAI();
 }
 
+/* ================= patterns (パターン集) ================= */
+let patternReplay=null;
+function patternByKey(key){return PATTERNS.find(p=>p.key===key);}
+function patternCatLabel(cat){
+  return cat==="win"
+    ?T({kids:"勝ちやすい形",normal:"勝ちやすいパターン",detail:"勝ちやすいパターン"})
+    :T({kids:"負けやすい形",normal:"負けやすいパターン",detail:"負けやすいパターン"});
+}
+function showPatternList(){
+  clearTimers();patternReplay=null;document.body.classList.remove("compact-board");
+  const section=cat=>`<h2 class="pattern-heading">${esc(patternCatLabel(cat))}</h2>
+    <div class="pattern-list">${PATTERNS.filter(p=>p.cat===cat).map(p=>`
+      <button type="button" class="stage-card pattern-card${cat==="lose"?" lose-card":""}" data-pattern="${p.key}">
+        <span class="stage-num">${cat==="win"?"●":"○"}</span>
+        <span><h2>${esc(p.name)}</h2><p>${esc(T(p.sub))}</p></span>
+        <span class="meta"><span class="stamp todo">${cat==="win"?"勝ちやすい":"負けやすい"}</span></span>
+      </button>`).join("")}</div>`;
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML("パターン集",T({
+      kids:"黒の形を見てみよう。勝ちやすい形と、負けやすい形があるよ。押すと盤面が見られるよ。",
+      normal:"黒の形が題材です。盤面と理由を見て、その局面から続けて打てます。",
+      detail:"黒の形が題材です。解説サイトや既存戦略で一般に知られる形を、実戦局面として置ける盤面にしています。"}),0,0,"static")}
+    ${section("win")}${section("lose")}`;
+  bindTopbar(showHome,showPatternList);
+  document.querySelectorAll("[data-pattern]").forEach(b=>
+    b.addEventListener("click",()=>showPatternDetail(b.dataset.pattern)));
+}
+function showPatternDetail(key){
+  clearTimers();patternReplay=null;document.body.classList.add("compact-board");
+  const p=patternByKey(key);
+  const board=parseBoard(p.board);
+  const c=counts(board);
+  const nums=T({
+    kids:`黒${c.B}枚・白${c.W}枚。${p.turn==="B"?"黒の番だよ。":"白の番から始まるよ。"}`,
+    normal:`黒${c.B}枚・白${c.W}枚。${p.turn==="B"?"黒番です。":"白番から始まります。"}`,
+    detail:`黒${c.B}枚・白${c.W}枚。黒の合法手${legalMoves(board,"B").length}か所・白の合法手${legalMoves(board,"W").length}か所。${p.turn==="B"?"黒番":"白番"}から続けます。`});
+  app.innerHTML=`${topbarHTML("パターン集")}
+    ${guideHTML(`${patternCatLabel(p.cat)}「${p.name}」`,T(p.why),0,0)}
+    <div class="board-zone">${boardHTML(board,{showCoords:layer!=="kids"})}</div>
+    <div class="pattern-meta">
+      <span class="type-tag">${esc(T(p.sub))}</span><br>${esc(nums)}
+      ${layer==="detail"?`<br>正式用語：${esc(p.formal)}<br><span class="source">出典：解説サイトや既存戦略で一般に知られる形です。盤面は、その形が現れる実戦局面の一例です。</span>`:""}
+    </div>
+    <div class="controls">
+      <button type="button" class="btn primary" id="pattern-play-btn">この局面から打つ</button>
+      ${p.replay?`<button type="button" class="btn" id="pattern-replay-btn">不利になる流れを追う</button>`:""}
+      <button type="button" class="btn" id="pattern-list-btn">パターン集に戻る</button>
+    </div>`;
+  bindTopbar(showPatternList,()=>showPatternDetail(key));
+  document.getElementById("pattern-play-btn").addEventListener("click",()=>startPatternGame(key));
+  const replayBtn=document.getElementById("pattern-replay-btn");
+  if(replayBtn)replayBtn.addEventListener("click",()=>startPatternReplay(key));
+  document.getElementById("pattern-list-btn").addEventListener("click",showPatternList);
+}
+function startPatternGame(key){
+  clearTimers();patternReplay=null;document.body.classList.remove("compact-board");
+  const p=patternByKey(key);
+  const board=parseBoard(p.board);
+  const stones=board.flat().filter(c=>c).length;
+  game={sel:{ai:"center",human:"B",handicap:0,guard:true,advice:true},
+    board,turn:p.turn,history:[],record:[],plyOffset:Math.max(0,stones-4),
+    reviewCounted:false,reviewCountedTypes:[],reviewAnalysis:null,
+    josekiCourse:null,josekiLine:null,deviationNote:null,patternKey:key,
+    over:false,busy:false,notice:null,flash:null,
+    guide:p.turn==="B"
+      ?{kids:`「${p.name}」から続けて打とう。黒の番だよ。おすすめ★も見てね。`,
+        normal:`「${p.name}」の局面から続けます。黒番で、アドバイス付きです。相手はまん中マンです。`,
+        detail:`「${p.name}」の局面から、アドバイス付き自由対局です。黒番、相手はまん中マンです。`}
+      :{kids:`「${p.name}」から続けて打とう。白の番から始まるよ。`,
+        normal:`「${p.name}」の局面から続けます。白（まん中マン）の番から始まり、黒番ではアドバイスを表示します。`,
+        detail:`「${p.name}」の局面から、アドバイス付き自由対局です。白（まん中マン）の番から始まります。`}};
+  renderGame({});
+  maybeAI();
+}
+function startPatternReplay(key){
+  clearTimers();document.body.classList.add("compact-board");
+  const p=patternByKey(key);
+  patternReplay={key,idx:0,board:parseBoard(p.board),playing:true,view:{},
+    guide:{kids:`「${p.name}」だよ。白がどう攻めてくるか、見てみよう。`,
+      normal:`「${p.name}」です。白の攻め手を順に再生します。`,
+      detail:`「${p.name}」です。白の攻めと黒の応手の一例を再生します。`}};
+  renderPatternReplay({});
+}
+function renderPatternReplay(view){
+  clearTimers();
+  patternReplay.view=view;
+  const p=patternByKey(patternReplay.key);
+  const total=p.replay.length;
+  const done=patternReplay.idx>=total;
+  app.innerHTML=`${topbarHTML("パターン集")}
+    ${guideHTML(`不利になる流れ「${p.name}」 ${patternReplay.idx}/${total}`,T(patternReplay.guide),patternReplay.idx,total)}
+    <div class="board-zone">${boardHTML(patternReplay.board,{
+      last:view.last,placed:view.placed,flipped:view.flipped,flash:view.flash,
+      showCoords:layer!=="kids"})}</div>
+    <div class="controls">
+      ${done?"":`<button type="button" class="btn primary" id="replay-next-btn">つぎの手</button>
+      <button type="button" class="btn" id="replay-toggle-btn">${patternReplay.playing?"止める":"自動でつづける"}</button>`}
+      <button type="button" class="btn" id="replay-restart-btn">最初から</button>
+      <button type="button" class="btn" id="replay-play-btn">この局面から打つ</button>
+      <button type="button" class="btn" id="replay-back-btn">パターンに戻る</button>
+    </div>`;
+  bindTopbar(showPatternList,()=>renderPatternReplay(patternReplay.view));
+  const next=document.getElementById("replay-next-btn");
+  if(next)next.addEventListener("click",advancePatternReplay);
+  const toggle=document.getElementById("replay-toggle-btn");
+  if(toggle)toggle.addEventListener("click",()=>{
+    patternReplay.playing=!patternReplay.playing;
+    renderPatternReplay(patternReplay.view);
+  });
+  document.getElementById("replay-restart-btn").addEventListener("click",()=>startPatternReplay(patternReplay.key));
+  document.getElementById("replay-play-btn").addEventListener("click",()=>startPatternGame(patternReplay.key));
+  document.getElementById("replay-back-btn").addEventListener("click",()=>showPatternDetail(patternReplay.key));
+  if(patternReplay.playing&&!done)later(advancePatternReplay,1700);
+}
+function advancePatternReplay(){
+  if(!patternReplay)return;
+  const p=patternByKey(patternReplay.key);
+  if(patternReplay.idx>=p.replay.length)return;
+  const stepData=p.replay[patternReplay.idx];
+  const x="abcdefgh".indexOf(stepData.coord[0]),y=+stepData.coord[1]-1;
+  const move=legalMoves(patternReplay.board,stepData.color).find(m=>m.x===x&&m.y===y);
+  if(!move)return;
+  patternReplay.board=applyMove(patternReplay.board,move,stepData.color);
+  patternReplay.idx++;
+  patternReplay.guide=stepData.text;
+  renderPatternReplay({last:moveKey(move),placed:moveKey(move),
+    flipped:new Set(move.flips.map(([fx,fy])=>fx+","+fy)),
+    flash:isCorner(x,y)?moveKey(move):null});
+}
+
 /* ================= game ================= */
 const AI_TYPES={
   greedy:{name:"たくさん取るマン",desc:{kids:"いちばん多く返すよ",normal:"返し枚数だけを見る相手",detail:"貪欲：返し枚数最大。開放度を無視する"}},
@@ -1332,8 +1633,9 @@ function renderGame(view){
   if(game.deviationNote)guideParts.push(T(game.deviationNote));
   if(advice)guideParts.push(T(advice.text));
   const guideText=guideParts.length?guideParts.join(" "):T(game.guide);
-  app.innerHTML=`${topbarHTML("ホーム")}
-    ${guideHTML(`たいきょく（${aiName}）`,guideText,0,0)}
+  const gameTitle=game.patternKey?`パターン集「${patternByKey(game.patternKey).name}」`:`たいきょく（${aiName}）`;
+  app.innerHTML=`${topbarHTML(game.patternKey?"パターン集":"ホーム")}
+    ${guideHTML(gameTitle,guideText,0,0)}
     <div class="scorebar">
       <div class="score ${game.turn==="B"&&!game.over?"turn":""}"><span class="mini-stone b"></span>${c.B}<small>黒${game.sel.ai!=="two"&&game.sel.human==="B"?"・あなた":""}</small></div>
       <div class="score ${game.turn==="W"&&!game.over?"turn":""}"><span class="mini-stone w"></span>${c.W}<small>白${game.sel.ai!=="two"&&game.sel.human==="W"?"・あなた":""}</small></div>
@@ -1345,12 +1647,12 @@ function renderGame(view){
       <button type="button" class="btn" id="restart-btn">最初から</button>
       <button type="button" class="btn" id="setup-btn">設定を変える</button>
     </div>`;
-  bindTopbar(showHome,()=>renderGame(view));
+  bindTopbar(game.patternKey?()=>showPatternDetail(game.patternKey):showHome,()=>renderGame(view));
   bindBoard(onGameTap);
   const reviewBtn=document.getElementById("review-btn");
   if(reviewBtn)reviewBtn.addEventListener("click",showReview);
   document.getElementById("undo-btn").addEventListener("click",undoGame);
-  document.getElementById("restart-btn").addEventListener("click",()=>game.josekiCourse?startJosekiCourse(game.josekiCourse):startGame(game.sel));
+  document.getElementById("restart-btn").addEventListener("click",()=>game.patternKey?startPatternGame(game.patternKey):game.josekiCourse?startJosekiCourse(game.josekiCourse):startGame(game.sel));
   document.getElementById("setup-btn").addEventListener("click",()=>showGameSetup(game.sel.ai==="two"?null:game.sel.ai,game.sel));
 }
 function onGameTap(x,y){
@@ -1751,7 +2053,7 @@ function renderReviewRetry(view){
   const back=document.getElementById("retry-back-btn");
   if(back)back.addEventListener("click",showReview);
   const newGame=document.getElementById("retry-newgame-btn");
-  if(newGame)newGame.addEventListener("click",()=>startGame(game.sel));
+  if(newGame)newGame.addEventListener("click",()=>game.patternKey?startPatternGame(game.patternKey):startGame(game.sel));
   const home=document.getElementById("retry-home-btn");
   if(home)home.addEventListener("click",showHome);
 }
