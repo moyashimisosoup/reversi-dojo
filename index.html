@@ -101,6 +101,59 @@ ruby rt{font-size:.52em;font-weight:700;letter-spacing:0}
 .card-name{display:block;margin-top:7px;font-size:.78rem;color:var(--sub);font-weight:700}
 .home-note{margin:18px 4px 0;color:var(--sub);font-size:.88rem;line-height:1.7;font-weight:700}
 
+/* ---------- profiles ---------- */
+.profile-bar{
+  display:flex;align-items:center;gap:12px;margin-top:2px;
+  background:var(--panel);border:2px solid var(--line);border-radius:18px;
+  padding:10px 14px;box-shadow:var(--shadow);
+}
+.profile-avatar{
+  flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;
+  font-size:1.55rem;line-height:1;border:2px solid var(--line);
+}
+.profile-current{flex:1;min-width:0}
+.profile-current small{display:block;color:var(--sub);font-weight:800;font-size:.78rem}
+.profile-current b{display:block;font-size:1.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.profile-list{display:grid;gap:12px;margin-top:16px}
+.profile-row{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;
+  background:var(--panel);border:2px solid var(--line);border-radius:18px;
+  padding:10px 12px;box-shadow:var(--shadow);
+}
+.profile-row.active{border-color:var(--gold)}
+.profile-pick{
+  flex:1 1 100%;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;
+  border:0;background:transparent;color:var(--ink);padding:2px;font-weight:900;font-size:1.1rem;
+}
+.profile-pick .pname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.profile-pick .stamp{white-space:nowrap;flex:none}
+.profile-row .btn{padding:7px 14px;flex:none}
+.btn.danger{color:var(--accent);border-color:var(--accent)}
+.btn.danger:disabled{color:var(--sub);border-color:var(--line)}
+.profile-form{margin-top:16px;background:var(--panel);border:2px solid var(--line);
+  border-radius:20px;padding:18px;box-shadow:var(--shadow)}
+.profile-preview{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.profile-preview .profile-avatar{width:60px;height:60px;font-size:1.9rem}
+.profile-preview b{font-size:1.3rem;word-break:break-all}
+.profile-form label.field-label{display:block;font-weight:900;margin:14px 0 8px}
+.profile-form input[type="text"]{
+  width:100%;font:inherit;font-weight:800;color:var(--ink);
+  background:var(--panel2);border:2px solid var(--line);border-radius:14px;
+  padding:11px 14px;min-height:48px;
+}
+.icon-picker{display:flex;flex-wrap:wrap;gap:8px}
+.icon-picker button{
+  width:52px;height:52px;border-radius:50%;font-size:1.5rem;line-height:1;
+  border:2px solid var(--line);background:var(--panel2);padding:0;
+}
+.icon-picker button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.color-picker{display:flex;flex-wrap:wrap;gap:8px}
+.color-picker button{
+  width:44px;height:44px;border-radius:50%;padding:0;
+  border:2px solid var(--line);
+}
+.color-picker button[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--ink) 25%,transparent)}
+
 /* ---------- guide (always above the board) ---------- */
 .guide{
   position:sticky;top:8px;z-index:5;
@@ -425,16 +478,78 @@ function lastMoverOf(line){
   return moves.length?moves[moves.length-1].color:null;
 }
 
-/* ================= state / progress ================= */
+/* ================= state / progress / profiles ================= */
+/* 保存形式 v2: {version:2, activeProfileId, profiles:[{id,name,icon,color,data}]}
+   data がプロフィールごとの記録（done/joseki/reviewQueue/mistakes）と
+   設定（layer/kanjiGrade/advice）。旧形式（フラット）の保存データは、
+   最初のプロフィールにそのまま引き継ぐ（消さない）。 */
 const store={
   get(){try{return JSON.parse(localStorage.getItem("reversi-dojo-proto")||"{}");}catch(e){return{};}},
   set(v){try{localStorage.setItem("reversi-dojo-proto",JSON.stringify(v));}catch(e){}}
 };
-let progress=store.get();
-if(!progress.done)progress.done={};
-let layer=progress.layer||"kids"; // kids | normal | detail
-let kanjiGrade=[1,2,3,4,5,6,"adult"].includes(progress.kanjiGrade)?progress.kanjiGrade:3; // 1〜6=小1〜小6, "adult"=大人
-function saveProgress(){progress.layer=layer;progress.kanjiGrade=kanjiGrade;store.set(progress);}
+const PROFILE_ICONS=["🐱","🐶","🐰","🐼","🦊","🐸","⭐","🌸","🍎","🚀","⚽","🎵"];
+const PROFILE_COLORS=["#f6d8a8","#f4b8c1","#a8d8b9","#a8c8ec","#d3b8ec","#f2e3a1","#b8e0e8","#e8c39e"];
+function newProfileId(){return "p"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function defaultProfileData(){
+  return{done:{},joseki:{},mistakes:{},reviewQueue:[],
+    layer:"kids",kanjiGrade:3,advice:true};
+}
+function sanitizeProfile(p,idx){
+  if(!p||typeof p!=="object")return null;
+  const data=(p.data&&typeof p.data==="object"&&!Array.isArray(p.data))?p.data:{};
+  if(!data.done||typeof data.done!=="object")data.done={};
+  return{
+    id:typeof p.id==="string"&&p.id?p.id:newProfileId(),
+    name:typeof p.name==="string"&&p.name.trim()?p.name.trim().slice(0,12):"プロフィール"+(idx+1),
+    icon:PROFILE_ICONS.includes(p.icon)?p.icon:PROFILE_ICONS[idx%PROFILE_ICONS.length],
+    color:PROFILE_COLORS.includes(p.color)?p.color:PROFILE_COLORS[idx%PROFILE_COLORS.length],
+    data
+  };
+}
+function loadRoot(){
+  const raw=store.get();
+  if(raw&&Array.isArray(raw.profiles)){
+    const profiles=raw.profiles.map(sanitizeProfile).filter(Boolean);
+    /* IDの重なりがあると切替・削除が混ざるので、読み込み時に一意化する */
+    const seen=new Set();
+    profiles.forEach((p,i)=>{
+      while(seen.has(p.id))p.id=p.id+"-"+i;
+      seen.add(p.id);
+    });
+    if(profiles.length){
+      const active=profiles.some(p=>p.id===raw.activeProfileId)
+        ?raw.activeProfileId:profiles[0].id;
+      return{version:2,activeProfileId:active,profiles};
+    }
+  }
+  /* 旧形式（または初回）：今までの記録を最初のプロフィールに引き継ぐ */
+  const legacy=(raw&&typeof raw==="object"&&!Array.isArray(raw))?raw:{};
+  const first=sanitizeProfile({id:newProfileId(),name:"プロフィール1",
+    icon:PROFILE_ICONS[0],color:PROFILE_COLORS[0],data:legacy},0);
+  return{version:2,activeProfileId:first.id,profiles:[first]};
+}
+const rootData=loadRoot();
+function activeProfile(){
+  return rootData.profiles.find(p=>p.id===rootData.activeProfileId)||rootData.profiles[0];
+}
+/* progress は今のプロフィールの data そのもの。既存コードの読み書きはここを通る */
+let progress=activeProfile().data;
+let layer="kids";       // kids | normal | detail
+let kanjiGrade=3;       // 1〜6=小1〜小6, "adult"=大人
+let adviceOn=true;      // アドバイスON/OFF（プロフィールごと）
+function applyProfileSettings(){
+  progress=activeProfile().data;
+  layer=["kids","normal","detail"].includes(progress.layer)?progress.layer:"kids";
+  kanjiGrade=[1,2,3,4,5,6,"adult"].includes(progress.kanjiGrade)?progress.kanjiGrade:3;
+  adviceOn=progress.advice!==false;
+}
+applyProfileSettings();
+function saveProgress(){
+  progress.layer=layer;progress.kanjiGrade=kanjiGrade;progress.advice=adviceOn;
+  store.set(rootData);
+}
+/* 移行した形式をすぐ保存して、引き継ぎを確定させる */
+saveProgress();
 const T=t=>typeof t==="string"?t:(t[layer]||t.normal||t.kids);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -448,7 +563,7 @@ const KANJI_GRADES=[
   "以覚機共好候最残試種初説戦選側置低得敗付夫別辺変法末無良例連続告印差士失型録完成順位類不材周結果案卒",
   "価解確禁険減個再示序接設則損断判比評保増質応余防略利備準許逆条件移責識採程復件",
   "沿割危収視探段値認補宝枚優欲論善覧片難",
-  "丈伸偶戻扱挑斜替狙献癖盤端緒罠詰貪践較逃違避隣渡裕含絞押兎占拠壁攻般典埋挟奇途添隔"
+  "丈伸偶戻扱挑斜替狙献癖盤端緒罠詰貪践較逃違避隣渡裕含絞押兎占拠壁攻般典埋挟奇途添隔除更"
 ];
 const KANJI_GRADE={};
 KANJI_GRADES.forEach((s,i)=>{for(const ch of s)KANJI_GRADE[ch]=i+1;});
@@ -500,7 +615,9 @@ const WORD_READINGS={
   "途中":"と|ちゅう","案内":"あん|ない","採点":"さい|てん","程度":"てい|ど",
   "得だ":"とく","得を":"とく","得する":"とく","人が得":"ひと|とく",
   "減ら":"へ","実質":"じっ|しつ","連続":"れん|ぞく","中盤":"ちゅう|ばん","中心":"ちゅう|しん",
-  "予告":"よ|こく","応手":"おう|しゅ","盤面":"ばん|めん","星印":"ほし|じるし","余裕手":"よ|ゆう|しゅ","自分":"じ|ぶん","同士":"どう|し","損失":"そん|しつ","含む":"ふく","判定":"はん|てい","一覧":"いち|らん","記録":"き|ろく","練習":"れん|しゅう","解け":"と","悪く":"わる","一番":"いち|ばん","目安":"め|やす","回数":"かい|すう","全部":"ぜん|ぶ","多い":"おお","角献上":"かく|けん|じょう","角":"かど","比べ":"くら","保て":"たも","終わ":"お","兎定石":"うさぎ|じょう|せき","牛定石":"うし|じょう|せき","完成":"かん|せい","入り口":"い|ぐち","丸暗記":"まる|あん|き","順番":"じゅん|ばん","順位":"じゅん|い","負け":"ま","勝っ":"か","勝ち":"か","外れ":"はず","自動":"じ|どう"
+  "予告":"よ|こく","応手":"おう|しゅ","盤面":"ばん|めん","星印":"ほし|じるし","余裕手":"よ|ゆう|しゅ","自分":"じ|ぶん","同士":"どう|し","損失":"そん|しつ","含む":"ふく","判定":"はん|てい","一覧":"いち|らん","記録":"き|ろく","練習":"れん|しゅう","解け":"と","悪く":"わる","一番":"いち|ばん","目安":"め|やす","回数":"かい|すう","全部":"ぜん|ぶ","多い":"おお","角献上":"かく|けん|じょう","角":"かど","比べ":"くら","保て":"たも","終わ":"お","兎定石":"うさぎ|じょう|せき","牛定石":"うし|じょう|せき","完成":"かん|せい","入り口":"い|ぐち","丸暗記":"まる|あん|き","順番":"じゅん|ばん","順位":"じゅん|い","負け":"ま","勝っ":"か","勝ち":"か","外れ":"はず","自動":"じ|どう",
+  "削除":"さく|じょ","変更":"へん|こう","作成":"さく|せい","名前":"な|まえ","切り替え":"き|か",
+  "使う人":"つか|ひと","消す":"け","消え":"き","新しい":"あたら"
 };
 /* 単漢字の読み（語彙辞書に当たらない場合の既定） */
 const KANJI_READING={
@@ -1407,8 +1524,17 @@ function showHome(){
           :`<span class="stamp todo">まだ</span>`}</span>
     </button>`;
   }).join("");
+  const prof=activeProfile();
   app.innerHTML=`
     ${topbarHTML(null)}
+    <div class="profile-bar">
+      <span class="profile-avatar" style="background:${prof.color}" aria-hidden="true">${prof.icon}</span>
+      <span class="profile-current">
+        <small>${esc(T({kids:"いまのプロフィール",normal:"現在のプロフィール",detail:"現在のプロフィール"}))}</small>
+        <b>${esc(prof.name)}</b>
+      </span>
+      <button type="button" class="btn" id="go-profiles">${esc(T({kids:"きりかえ",normal:"切り替え",detail:"切り替え"}))}</button>
+    </div>
     <div class="hero">
       <div class="stones"><span class="mini-stone b"></span><span class="mini-stone w"></span><span class="mini-stone b"></span></div>
       <h1>リバーシ道場</h1>
@@ -1433,12 +1559,168 @@ function showHome(){
       normal:"「よみかた」で説明の深さを切り替えられます。問題と盤は同じです。",
       detail:"説明レイヤーはこども／ふつう／くわしくの3段階。局面・正解は共通で、言葉と数値だけが変わります。"}))}</p>`;
   bindTopbar(null,showHome);
+  document.getElementById("go-profiles").addEventListener("click",showProfiles);
   document.getElementById("go-review").addEventListener("click",startReviewSession);
   document.querySelectorAll("[data-stage]").forEach(b=>b.addEventListener("click",()=>startStage(+b.dataset.stage)));
   document.getElementById("go-patterns").addEventListener("click",()=>showPatternList());
   document.getElementById("go-game").addEventListener("click",()=>showGameSetup());
   const ml=document.getElementById("mistake-lesson-btn");
   if(ml)ml.addEventListener("click",()=>startStage(topMistakeType().stage));
+}
+
+/* ================= profiles (プロフィール分け) ================= */
+/* 切替画面は名前とアイコンだけ。進捗や成績の比較表示はしない */
+function profileAvatarHTML(p){
+  return `<span class="profile-avatar" style="background:${p.color}" aria-hidden="true">${p.icon}</span>`;
+}
+function switchProfile(id){
+  if(!rootData.profiles.some(p=>p.id===id))return;
+  rootData.activeProfileId=id;
+  applyProfileSettings();
+  saveProgress();
+  clearTimers();modalRoot.innerHTML="";
+  lesson=null;game=null;joseki=null;patternReplay=null;reviewSession=null;reviewRetry=null;
+  showHome();
+}
+function showProfiles(){
+  clearTimers();document.body.classList.remove("compact-board");
+  const only=rootData.profiles.length<=1;
+  const rows=rootData.profiles.map(p=>{
+    const isActive=p.id===rootData.activeProfileId;
+    return `<div class="profile-row${isActive?" active":""}">
+      <button type="button" class="profile-pick" data-pick="${p.id}"
+        aria-label="${esc(p.name)}${isActive?"（いま使っている）":"に切り替え"}">
+        ${profileAvatarHTML(p)}<span class="pname">${esc(p.name)}</span>
+        ${isActive?`<span class="stamp">${esc(T({kids:"いま使っている",normal:"使用中",detail:"使用中"}))}</span>`:""}
+      </button>
+      <button type="button" class="btn" data-edit="${p.id}">${esc(T({kids:"なおす",normal:"名前・アイコン",detail:"名前・アイコン変更"}))}</button>
+      <button type="button" class="btn danger" data-delete="${p.id}"${only?" disabled":""}
+        aria-label="${esc(p.name)}を${layer==="kids"?"消す":"削除"}">${esc(T({kids:"消す",normal:"削除",detail:"削除"}))}</button>
+    </div>`;
+  }).join("");
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML("プロフィール",T({
+      kids:"だれが使う？名前を押すと、その人の記録になるよ。記録は人ごとに分かれているよ。",
+      normal:"使う人を選んでください。進捗・復習・ミスの型・設定は、プロフィールごとに分かれています。",
+      detail:"レッスン進捗・復習キュー・ミスの型・説明レイヤー・漢字学年・アドバイス設定は、プロフィールごとに保存されます。ふたり対戦はプロフィールに関係なく使えます。"}),0,0,"static")}
+    <div class="profile-list">${rows}</div>
+    <div class="controls">
+      <button type="button" class="btn primary" id="profile-add">${esc(T({kids:"＋ あたらしいプロフィール",normal:"＋ 新しいプロフィールを作成",detail:"＋ 新しいプロフィールを作成"}))}</button>
+    </div>
+    ${only?`<p class="home-note">${esc(T({kids:"プロフィールが1つだけのときは、消せないよ。",
+      normal:"プロフィールが1つだけのときは削除できません。",
+      detail:"最後の1つのプロフィールは削除できません。"}))}</p>`:""}`;
+  bindTopbar(showHome,showProfiles);
+  document.querySelectorAll("[data-pick]").forEach(b=>
+    b.addEventListener("click",()=>switchProfile(b.dataset.pick)));
+  document.querySelectorAll("[data-edit]").forEach(b=>
+    b.addEventListener("click",()=>showProfileForm(b.dataset.edit)));
+  document.querySelectorAll("[data-delete]").forEach(b=>
+    b.addEventListener("click",()=>confirmDeleteProfile(b.dataset.delete)));
+  document.getElementById("profile-add").addEventListener("click",()=>showProfileForm(null));
+}
+function showProfileForm(editId){
+  clearTimers();document.body.classList.remove("compact-board");
+  const editing=editId?rootData.profiles.find(p=>p.id===editId):null;
+  const draft=editing
+    ?{name:editing.name,icon:editing.icon,color:editing.color}
+    :{name:"",icon:PROFILE_ICONS[rootData.profiles.length%PROFILE_ICONS.length],
+      color:PROFILE_COLORS[rootData.profiles.length%PROFILE_COLORS.length]};
+  function render(){
+    const previewName=draft.name.trim()||T({kids:"なまえ",normal:"名前",detail:"名前"});
+    app.innerHTML=`${topbarHTML("プロフィール")}
+      ${guideHTML(editing
+          ?T({kids:"プロフィールをなおす",normal:"プロフィールの変更",detail:"プロフィールの変更"})
+          :T({kids:"あたらしいプロフィール",normal:"新しいプロフィールの作成",detail:"新しいプロフィールの作成"}),
+        T({kids:"名前とアイコンと色を選んでね。",
+          normal:"名前・アイコン・色を選んでください。",
+          detail:"名前（12文字まで）・アイコン・色を設定します。記録と設定はこのプロフィール用に新しく始まります。"}),0,0,"static")}
+      <div class="profile-form">
+        <div class="profile-preview">
+          <span class="profile-avatar" id="profile-preview-avatar" style="background:${draft.color}" aria-hidden="true">${draft.icon}</span>
+          <b id="profile-preview-name">${esc(previewName)}</b>
+        </div>
+        <label class="field-label" for="profile-name">${esc(T({kids:"なまえ",normal:"名前",detail:"名前"}))}</label>
+        <input type="text" id="profile-name" maxlength="12" autocomplete="off"
+          placeholder="${esc(T({kids:"なまえを入れてね",normal:"名前を入力",detail:"名前を入力"}))}"
+          value="${esc(draft.name)}">
+        <span class="field-label" id="icon-label">${esc(T({kids:"アイコン",normal:"アイコン",detail:"アイコン"}))}</span>
+        <div class="icon-picker" role="group" aria-labelledby="icon-label">
+          ${PROFILE_ICONS.map(ic=>`<button type="button" data-icon="${ic}" aria-pressed="${draft.icon===ic}" aria-label="アイコン ${ic}">${ic}</button>`).join("")}
+        </div>
+        <span class="field-label" id="color-label">${esc(T({kids:"色",normal:"色",detail:"色"}))}</span>
+        <div class="color-picker" role="group" aria-labelledby="color-label">
+          ${PROFILE_COLORS.map(c=>`<button type="button" data-color="${c}" style="background:${c}" aria-pressed="${draft.color===c}" aria-label="色 ${c}"></button>`).join("")}
+        </div>
+        <div class="controls">
+          <button type="button" class="btn primary" id="profile-save">${esc(editing
+            ?T({kids:"なおす",normal:"変更する",detail:"変更する"})
+            :T({kids:"つくる",normal:"作成する",detail:"作成する"}))}</button>
+          <button type="button" class="btn" id="profile-cancel">${esc(T({kids:"やめる",normal:"キャンセル",detail:"キャンセル"}))}</button>
+        </div>
+      </div>`;
+    bindTopbar(showProfiles,render);
+    const nameInput=document.getElementById("profile-name");
+    nameInput.addEventListener("input",()=>{
+      draft.name=nameInput.value;
+      document.getElementById("profile-preview-name").textContent=
+        draft.name.trim()||T({kids:"なまえ",normal:"名前",detail:"名前"});
+    });
+    document.querySelectorAll("[data-icon]").forEach(b=>b.addEventListener("click",()=>{
+      draft.name=nameInput.value;draft.icon=b.dataset.icon;render();
+      document.getElementById("profile-name").focus();
+    }));
+    document.querySelectorAll("[data-color]").forEach(b=>b.addEventListener("click",()=>{
+      draft.name=nameInput.value;draft.color=b.dataset.color;render();
+      document.getElementById("profile-name").focus();
+    }));
+    document.getElementById("profile-cancel").addEventListener("click",showProfiles);
+    document.getElementById("profile-save").addEventListener("click",()=>{
+      const name=nameInput.value.trim().slice(0,12)
+        ||"プロフィール"+(rootData.profiles.length+1);
+      if(editing){
+        editing.name=name;editing.icon=draft.icon;editing.color=draft.color;
+        saveProgress();showProfiles();
+      }else{
+        let id=newProfileId();
+        while(rootData.profiles.some(x=>x.id===id))id=id+"-x";
+        const p={id,name,icon:draft.icon,color:draft.color,
+          data:defaultProfileData()};
+        rootData.profiles.push(p);
+        switchProfile(p.id);
+      }
+    });
+  }
+  render();
+  document.getElementById("profile-name").focus();
+}
+function confirmDeleteProfile(id){
+  if(rootData.profiles.length<=1)return;
+  const p=rootData.profiles.find(x=>x.id===id);
+  if(!p)return;
+  const text=T({
+    kids:`「${p.name}」の記録も全部消えちゃうよ。ほんとうに消す？`,
+    normal:`「${p.name}」の進捗・復習・ミスの型・設定もすべて削除されます。よろしいですか？`,
+    detail:`「${p.name}」のレッスン進捗・復習キュー・ミスの型・設定をすべて削除します。元に戻せません。`});
+  modalRoot.innerHTML=`<div class="modal-back"><div class="modal" role="alertdialog" aria-labelledby="profile-delete-title">
+    ${profileAvatarHTML(p)}
+    <h2 id="profile-delete-title">${esc(T({kids:"プロフィールを消す？",normal:"プロフィールを削除しますか？",detail:"プロフィールを削除しますか？"}))}</h2>
+    <p>${esc(text)}</p>
+    <div class="controls">
+      <button type="button" class="btn primary" id="profile-delete-cancel">${esc(T({kids:"やめる",normal:"キャンセル",detail:"キャンセル"}))}</button>
+      <button type="button" class="btn danger" id="profile-delete-go">${esc(T({kids:"消す",normal:"削除する",detail:"削除する"}))}</button>
+    </div></div></div>`;
+  document.getElementById("profile-delete-cancel").addEventListener("click",()=>{modalRoot.innerHTML="";});
+  document.getElementById("profile-delete-go").addEventListener("click",()=>{
+    modalRoot.innerHTML="";
+    const wasActive=rootData.activeProfileId===id;
+    rootData.profiles=rootData.profiles.filter(x=>x.id!==id);
+    if(wasActive)rootData.activeProfileId=rootData.profiles[0].id;
+    applyProfileSettings();
+    saveProgress();
+    showProfiles();
+  });
+  document.getElementById("profile-delete-cancel").focus();
 }
 
 /* ================= lessons ================= */
@@ -1939,7 +2221,7 @@ function startJosekiFree(){
   clearTimers();
   document.body.classList.remove("compact-board");
   const course=JOSEKI_COURSES[joseki.key];
-  game={sel:{ai:"center",human:"B",handicap:0,guard:true,advice:true},
+  game={sel:{ai:"center",human:"B",handicap:0,guard:true,advice:adviceOn},
     board:joseki.board,turn:"W",history:[],record:[],plyOffset:JOSEKI_GUIDED,
     reviewCounted:false,reviewCountedTypes:[],reviewAnalysis:null,
     josekiCourse:joseki.key,deviationNote:null,
@@ -1948,7 +2230,7 @@ function startJosekiFree(){
     over:false,busy:false,notice:null,flash:null,
     guide:{kids:"ここからは自由だよ。まん中マンの番から始まるよ。",
       normal:"ここからは自由対局です。まん中マンの番から始まります。",
-      detail:"自由対局開始。白（まん中マン）の番で、黒番ではアドバイスを表示します。"}};
+      detail:adviceOn?"自由対局開始。白（まん中マン）の番で、黒番ではアドバイスを表示します。":"自由対局開始。白（まん中マン）の番です。アドバイスはOFFです。"}};
   renderGame({});
   maybeAI();
 }
@@ -2013,18 +2295,18 @@ function startPatternGame(key){
   const p=patternByKey(key);
   const board=parseBoard(p.board);
   const stones=board.flat().filter(c=>c).length;
-  game={sel:{ai:"center",human:"B",handicap:0,guard:true,advice:true},
+  game={sel:{ai:"center",human:"B",handicap:0,guard:true,advice:adviceOn},
     board,turn:p.turn,history:[],record:[],plyOffset:Math.max(0,stones-4),
     reviewCounted:false,reviewCountedTypes:[],reviewAnalysis:null,
     josekiCourse:null,josekiLine:null,deviationNote:null,patternKey:key,
     over:false,busy:false,notice:null,flash:null,
     guide:p.turn==="B"
-      ?{kids:`「${p.name}」から続けて打とう。黒の番だよ。おすすめ★も見てね。`,
-        normal:`「${p.name}」の局面から続けます。黒番で、アドバイス付きです。相手はまん中マンです。`,
-        detail:`「${p.name}」の局面から、アドバイス付き自由対局です。黒番、相手はまん中マンです。`}
+      ?{kids:`「${p.name}」から続けて打とう。黒の番だよ。${adviceOn?"おすすめ★も見てね。":""}`,
+        normal:`「${p.name}」の局面から続けます。黒番です。相手はまん中マンです。${adviceOn?"アドバイス付きです。":""}`,
+        detail:`「${p.name}」の局面から自由対局です。黒番、相手はまん中マンです。${adviceOn?"アドバイス付きです。":"アドバイスはOFFです。"}`}
       :{kids:`「${p.name}」から続けて打とう。白の番から始まるよ。`,
-        normal:`「${p.name}」の局面から続けます。白（まん中マン）の番から始まり、黒番ではアドバイスを表示します。`,
-        detail:`「${p.name}」の局面から、アドバイス付き自由対局です。白（まん中マン）の番から始まります。`}};
+        normal:`「${p.name}」の局面から続けます。白（まん中マン）の番から始まります。${adviceOn?"黒番ではアドバイスを表示します。":""}`,
+        detail:`「${p.name}」の局面から自由対局です。白（まん中マン）の番から始まります。${adviceOn?"アドバイス付きです。":"アドバイスはOFFです。"}`}};
   renderGame({});
   maybeAI();
 }
@@ -2094,8 +2376,8 @@ let game=null;
 function showGameSetup(preselectAI,prevSel){
   clearTimers();document.body.classList.remove("compact-board");
   const sel=prevSel?{...prevSel,ai:AI_TYPES[preselectAI]?preselectAI:prevSel.ai}
-    :{ai:AI_TYPES[preselectAI]?preselectAI:"greedy",human:"B",handicap:0,guard:true,advice:true};
-  if(sel.advice===undefined)sel.advice=true;
+    :{ai:AI_TYPES[preselectAI]?preselectAI:"greedy",human:"B",handicap:0,guard:true,advice:adviceOn};
+  if(sel.advice===undefined)sel.advice=adviceOn;
   function render(){
     const aiBtns=Object.keys(AI_TYPES).map(k=>
       `<button type="button" data-ai="${k}" aria-pressed="${sel.ai===k}">${AI_TYPES[k].name}<small>${esc(T(AI_TYPES[k].desc))}</small></button>`).join("")
@@ -2128,7 +2410,11 @@ function showGameSetup(preselectAI,prevSel){
     document.querySelectorAll("[data-human]").forEach(b=>b.addEventListener("click",()=>{sel.human=b.dataset.human;render();}));
     document.querySelectorAll("[data-handicap]").forEach(b=>b.addEventListener("click",()=>{sel.handicap=+b.dataset.handicap;render();}));
     document.querySelectorAll("[data-guard]").forEach(b=>b.addEventListener("click",()=>{sel.guard=b.dataset.guard==="1";render();}));
-    document.querySelectorAll("[data-advice]").forEach(b=>b.addEventListener("click",()=>{sel.advice=b.dataset.advice==="1";render();}));
+    document.querySelectorAll("[data-advice]").forEach(b=>b.addEventListener("click",()=>{
+      sel.advice=b.dataset.advice==="1";
+      adviceOn=sel.advice;saveProgress(); /* プロフィールの設定として保存 */
+      render();
+    }));
     document.getElementById("game-start").addEventListener("click",()=>startGame(sel));
   }
   render();
