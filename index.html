@@ -206,6 +206,11 @@ body.compact-board{--board-size:min(94vw,520px,calc(100dvh - 440px))}
   content:"";width:30%;height:30%;border-radius:50%;
   background:rgba(255,255,255,.75);box-shadow:0 0 0 2px rgba(120,80,0,.35);
 }
+.cell.mark::after{
+  content:"";width:34%;height:34%;border-radius:50%;
+  background:#ff9d4d;box-shadow:0 0 0 2px rgba(0,0,0,.25);
+}
+.compare-note{margin:8px 0 2px;color:var(--sub);font-weight:700;font-size:.85rem;line-height:1.6}
 .cell.last{box-shadow:inset 0 0 0 3px var(--gold)}
 .cell.advice{box-shadow:inset 0 0 0 3px var(--gold)}
 .cell .advice-star{
@@ -421,6 +426,16 @@ function openness(board,move,color){
     }
   return total;
 }
+/* 返した石のまわりの空きマス。同じマスは1回だけ数える（こども・ふつうの数え方）。
+   openness() は返した石ごとに重ねて数える、一般の定義（くわしく） */
+function openCells(board,move,color){
+  const b=applyMove(board,move,color),cells=new Set();
+  for(const[fx,fy]of move.flips)for(const[dx,dy]of DIRS){
+    const nx=fx+dx,ny=fy+dy;
+    if(nx>=0&&nx<8&&ny>=0&&ny<8&&!b[ny][nx])cells.add(nx+","+ny);
+  }
+  return cells;
+}
 function counts(board){
   let B=0,W=0;
   for(const row of board)for(const c of row){if(c==="B")B++;else if(c==="W")W++;}
@@ -447,31 +462,133 @@ function emptyRegions(board){
   }
   return regs;
 }
-/* 完全読み（空き10マス程度まで）。最終石差（黒−白）と最善手順を返す */
-function solveExact(board,color){
-  const memo=new Map();
-  function solve(b,turn){
-    const key=b.flat().map(c=>c||".").join("")+turn;
-    if(memo.has(key))return memo.get(key);
-    const ms=legalMoves(b,turn),oms=legalMoves(b,opp(turn));
-    let res;
-    if(!ms.length&&!oms.length){
-      const c=counts(b);res={diff:c.B-c.W,line:[],final:c};
-    }else if(!ms.length){
-      const s=solve(b,opp(turn));
-      res={diff:s.diff,line:[{color:turn,pass:true},...s.line],final:s.final};
-    }else{
-      let best=null;
-      for(const m of ms){
-        const s=solve(applyMove(b,m,turn),opp(turn));
-        if(!best||(turn==="B"?s.diff>best.diff:s.diff<best.diff))
-          best={diff:s.diff,line:[{color:turn,coord:coord(m.x,m.y)},...s.line],final:s.final};
-      }
-      res=best;
-    }
-    memo.set(key,res);return res;
+/* ================= deep engine (先読み) ================= */
+/* 盤を番兵つきの1次元配列（10x10）にし、置いて戻す方式で速く読む。
+   空き EXACT_EMPTIES 以下は最後まで読み切った石差、それより前は SEARCH_DEPTH 手先の見込み。
+   見込みは EVAL_PER_DISC で割って、おおよその石数にそろえる（tools/calibrate.mjs で求めた値） */
+const EXACT_EMPTIES=12,SEARCH_DEPTH=4,EVAL_PER_DISC=17;
+const Deep=(()=>{
+  const D=[1,-1,10,-10,11,9,-9,-11],SQ=[];
+  for(let y=1;y<=8;y++)for(let x=1;x<=8;x++)SQ.push(y*10+x);
+  const W=new Int16Array(100);
+  [[120,-25,12,5],[-25,-45,-4,-4],[12,-4,3,1],[5,-4,1,0]].forEach((r,y)=>r.forEach((v,x)=>{
+    for(const yy of[y+1,8-y])for(const xx of[x+1,8-x])W[yy*10+xx]=v;}));
+  const st=new Uint8Array(4096);let sp=0,b=null;
+  function load(board){
+    b=new Int8Array(100).fill(2);sp=0;
+    for(let y=0;y<8;y++)for(let x=0;x<8;x++)
+      b[(y+1)*10+x+1]=board[y][x]==="B"?1:board[y][x]==="W"?-1:0;
   }
-  return solve(board,color);
+  function can(s,p){
+    for(let i=0;i<8;i++){const d=D[i];let q=s+d;if(b[q]!==-p)continue;
+      do q+=d;while(b[q]===-p);if(b[q]===p)return true;}
+    return false;
+  }
+  function put(s,p){
+    let n=0;
+    for(let i=0;i<8;i++){const d=D[i];let q=s+d;if(b[q]!==-p)continue;
+      do q+=d;while(b[q]===-p);
+      if(b[q]===p)for(q-=d;q!==s;q-=d){b[q]=p;st[sp++]=q;n++;}}
+    if(n)b[s]=p;
+    return n;
+  }
+  function back(s,p,n){while(n--)b[st[--sp]]=-p;b[s]=0;}
+  function mob(p){let n=0;for(const s of SQ)if(b[s]===0&&can(s,p))n++;return n;}
+  function diff(){let d=0;for(const s of SQ)d+=b[s];return d;}
+  function list(p){const r=[];for(const s of SQ)if(b[s]===0&&can(s,p))r.push(s);return r;}
+  function order(ms,p,k){
+    const sc={};
+    for(const s of ms){const n=put(s,p);sc[s]=mob(-p)*k-W[s];back(s,p,n);}
+    return ms.sort((x,y)=>sc[x]-sc[y]);
+  }
+  function exact(p,a,z,empties,passed){
+    if(!empties)return diff()*p;
+    let ms=list(p);
+    if(!ms.length)return passed?diff()*p:-exact(-p,-z,-a,empties,true);
+    if(empties>4&&ms.length>1)ms=order(ms,p,40);
+    let best=-99;
+    for(const s of ms){
+      const n=put(s,p),v=-exact(-p,-z,-a,empties-1,false);back(s,p,n);
+      if(v>best){best=v;if(v>a)a=v;if(a>=z)break;}
+    }
+    return best;
+  }
+  function evaluate(p){
+    let pos=0,my=0,op=0,fr=0;
+    for(const s of SQ){
+      const c=b[s];
+      if(c){
+        let w=W[s];
+        if(w<0){const k=b[(s<50?10:80)+(s%10<5?1:8)];if(k)w=k===c?15:0;}
+        pos+=c*p*w;
+        for(let i=0;i<8;i++)if(b[s+D[i]]===0){fr+=c*p;break;}
+      }else{if(can(s,p))my++;if(can(s,-p))op++;}
+    }
+    return pos+9*(my-op)-4*fr+(my+op?60*(my-op)/(my+op):0);
+  }
+  function search(p,depth,a,z,passed){
+    if(depth<=0)return evaluate(p);
+    let ms=list(p);
+    if(!ms.length)return passed?diff()*p*200:-search(-p,depth,-z,-a,true);
+    ms=depth>1?order(ms,p,8):ms.sort((x,y)=>W[y]-W[x]);
+    let best=-1e9;
+    for(const s of ms){
+      const n=put(s,p),v=-search(-p,depth-1,-z,-a,false);back(s,p,n);
+      if(v>best){best=v;if(v>a)a=v;if(a>=z)break;}
+    }
+    return best;
+  }
+  const cache=new Map();
+  /* 合法手すべての値を石数で返す。値は手番から見たもので、大きい順。同点は盤の左上から */
+  function rate(board,color,depth=SEARCH_DEPTH,exactFrom=EXACT_EMPTIES){
+    const key=depth+color+exactFrom+board.map(r=>r.map(c=>c||".").join("")).join("");
+    if(cache.has(key))return cache.get(key);
+    load(board);
+    const p=color==="B"?1:-1;let empties=0;
+    for(const s of SQ)if(b[s]===0)empties++;
+    const isExact=empties<=exactFrom;
+    const moves=list(p).map(s=>{
+      const n=put(s,p);
+      const v=isExact?-exact(-p,-64,64,empties-1,false)
+        :-search(-p,depth-1,-1e9,1e9,false)/EVAL_PER_DISC;
+      back(s,p,n);
+      return{x:s%10-1,y:(s/10|0)-1,value:v};
+    });
+    moves.sort((m,k)=>k.value-m.value);
+    const res={exact:isExact,empties,moves,best:moves.length?moves[0].value:0};
+    if(cache.size>400)cache.clear();
+    cache.set(key,res);
+    return res;
+  }
+  return{rate,load,exact:(color,a,z)=>{let e=0;for(const s of SQ)if(b[s]===0)e++;
+    return exact(color==="B"?1:-1,a,z,e,false);}};
+})();
+/* 完全読み（空き12マス程度まで）。最終石差（黒−白）と最善手順を返す。
+   同点の手がいくつもあるときは、盤の左上に近い手を選ぶ */
+const solveCache=new Map();
+function solveExact(board,color){
+  const key=color+board.map(r=>r.map(c=>c||".").join("")).join("");
+  if(solveCache.has(key))return solveCache.get(key);
+  const line=[];let b=board,turn=color;
+  for(;;){
+    const ms=legalMoves(b,turn);
+    if(!ms.length){
+      if(!legalMoves(b,opp(turn)).length)break;
+      line.push({color:turn,pass:true});turn=opp(turn);continue;
+    }
+    let best=null,bestV=-65;
+    for(const m of ms){
+      const after=applyMove(b,m,turn);Deep.load(after);
+      const v=-Deep.exact(opp(turn),-64,-bestV);
+      if(v>bestV){bestV=v;best=m;}
+    }
+    line.push({color:turn,coord:coord(best.x,best.y)});
+    b=applyMove(b,best,turn);turn=opp(turn);
+  }
+  const final=counts(b),res={diff:final.B-final.W,line,final};
+  if(solveCache.size>200)solveCache.clear();
+  solveCache.set(key,res);
+  return res;
 }
 function lastMoverOf(line){
   const moves=line.filter(s=>!s.pass);
@@ -554,27 +671,27 @@ const T=t=>typeof t==="string"?t:(t[layer]||t.normal||t.kids);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 /* ================= kanji grade / furigana ================= */
-/* 学年別漢字配当表に基づく配当学年（アプリ内で使う漢字のみ収録。
-   配列の index+1 が学年。7 = 中学校以降・表外で、小6でもふりがなが付く） */
+/* 学年別漢字配当表（1026字。80・160・200・202・193・191字）の全体。index+1 が学年。
+   ここにない漢字は中学校以降なので 7 とし、小6でもふりがなが付く */
 const KANJI_GRADES=[
-  "一右下空見左字手出小上人正石先大中二入白力学年文目口山生気名",
-  "引何家画回外角間強形言原後語交合黄黒今作止思弱少場色心数切前多直通点同道読内売番分歩方明門用理考星広自教記近牛線丸体知",
-  "悪安央開階起局始持式実取終集所勝身真深全相想族打対代第題定度動表負物返放面問由予葉漢決次部練習暗両流追守反受意横注苦転事登業",
-  "以覚機共好候最残試種初説戦選側置低得敗付夫別辺変法末無良例連続告印差士失型録完成順位類不材周結果案卒",
-  "価解確禁険減個再示序接設則損断判比評保増質応余防略利備準許逆条件移責識採程復件",
-  "沿割危収視探段値認補宝枚優欲論善覧片難",
-  "丈伸偶戻扱挑斜替狙献癖盤端緒罠詰貪践較逃違避隣渡裕含絞押兎占拠壁攻般典埋挟奇途添隔除更"
+  "一右雨円王音下火花貝学気九休玉金空月犬見五口校左三山子四糸字耳七車手十出女小上森人水正生青夕石赤千川先早草足村大男竹中虫町天田土二日入年白八百文木本名目立力林六",
+  "引羽雲園遠何科夏家歌画回会海絵外角楽活間丸岩顔汽記帰弓牛魚京強教近兄形計元言原戸古午後語工公広交光考行高黄合谷国黒今才細作算止市矢姉思紙寺自時室社弱首秋週春書少場色食心新親図数西声星晴切雪船線前組走多太体台地池知茶昼長鳥朝直通弟店点電刀冬当東答頭同道読内南肉馬売買麦半番父風分聞米歩母方北毎妹万明鳴毛門夜野友用曜来里理話",
+  "悪安暗医委意育員院飲運泳駅央横屋温化荷界開階寒感漢館岸起期客究急級宮球去橋業曲局銀区苦具君係軽血決研県庫湖向幸港号根祭皿仕死使始指歯詩次事持式実写者主守取酒受州拾終習集住重宿所暑助昭消商章勝乗植申身神真深進世整昔全相送想息速族他打対待代第題炭短談着注柱丁帳調追定庭笛鉄転都度投豆島湯登等動童農波配倍箱畑発反坂板皮悲美鼻筆氷表秒病品負部服福物平返勉放味命面問役薬由油有遊予羊洋葉陽様落流旅両緑礼列練路和",
+  "愛案以衣位茨印英栄媛塩岡億加果貨課芽賀改械害街各覚潟完官管関観願岐希季旗器機議求泣給挙漁共協鏡競極熊訓軍郡群径景芸欠結建健験固功好香候康佐差菜最埼材崎昨札刷察参産散残氏司試児治滋辞鹿失借種周祝順初松笑唱焼照城縄臣信井成省清静席積折節説浅戦選然争倉巣束側続卒孫帯隊達単置仲沖兆低底的典伝徒努灯働特徳栃奈梨熱念敗梅博阪飯飛必票標不夫付府阜富副兵別辺変便包法望牧末満未民無約勇要養浴利陸良料量輪類令冷例連老労録",
+  "圧囲移因永営衛易益液演応往桜可仮価河過快解格確額刊幹慣眼紀基寄規喜技義逆久旧救居許境均禁句型経潔件険検限現減故個護効厚耕航鉱構興講告混査再災妻採際在財罪殺雑酸賛士支史志枝師資飼示似識質舎謝授修述術準序招証象賞条状常情織職制性政勢精製税責績接設絶祖素総造像増則測属率損貸態団断築貯張停提程適統堂銅導得毒独任燃能破犯判版比肥非費備評貧布婦武復複仏粉編弁保墓報豊防貿暴脈務夢迷綿輸余容略留領歴",
+  "胃異遺域宇映延沿恩我灰拡革閣割株干巻看簡危机揮貴疑吸供胸郷勤筋系敬警劇激穴券絹権憲源厳己呼誤后孝皇紅降鋼刻穀骨困砂座済裁策冊蚕至私姿視詞誌磁射捨尺若樹収宗就衆従縦縮熟純処署諸除承将傷障蒸針仁垂推寸盛聖誠舌宣専泉洗染銭善奏窓創装層操蔵臓存尊退宅担探誕段暖値宙忠著庁頂腸潮賃痛敵展討党糖届難乳認納脳派拝背肺俳班晩否批秘俵腹奮並陛閉片補暮宝訪亡忘棒枚幕密盟模訳郵優預幼欲翌乱卵覧裏律臨朗論"
 ];
 const KANJI_GRADE={};
 KANJI_GRADES.forEach((s,i)=>{for(const ch of s)KANJI_GRADE[ch]=i+1;});
-/* 語彙ごとの読み（漢字の出現順に | 区切り）。熟語・読みが文脈で変わる語を優先判定する */
+const kanjiGradeOf=ch=>KANJI_GRADE[ch]||7;
+/* 語彙ごとの読み（漢字の出現順に | 区切り。= で始まるものは語全体の読み）。熟語・読みが文脈で変わる語を優先判定する */
 const WORD_READINGS={
   "宝物":"たから|もの","場所":"ば|しょ","相手":"あい|て",
   "確定石":"かく|てい|せき","確定":"かく|てい","定石":"じょう|せき","起点":"き|てん",
   "第一歩":"だい|いっ|ぽ","二度":"に|ど","一度":"いち|ど","一手":"いっ|て","一緒":"いっ|しょ",
-  "今度":"こん|ど","大丈夫":"だい|じょう|ぶ","大人":"お|とな",
+  "今度":"こん|ど","大丈夫":"だい|じょう|ぶ","大人":"=おとな",
   "考え方":"かんが|かた","考え中":"かんが|ちゅう","思考中":"し|こう|ちゅう",
-  "間違":"ま|ちが","取り逃が":"と|に","取り方":"と|かた","打ち直し":"う|なお","思い出":"おも|だ",
+  "間違":"ま|ちが","取り逃が":"と|に","取り方":"と|かた","打ち直し":"う|なお",
   "予想":"よ|そう","優先":"ゆう|せん","最優先":"さい|ゆう|せん","確認":"かく|にん",
   "左上":"ひだり|うえ","右下":"みぎ|した","右上":"みぎ|うえ","真下":"ま|した",
   "正解":"せい|かい","合法手":"ごう|ほう|しゅ","悪手":"あく|しゅ",
@@ -609,29 +726,32 @@ const WORD_READINGS={
   "奇数":"き|すう","石差":"せき|さ","弱点":"じゃく|てん","手順":"て|じゅん","最善":"さい|ぜん","次善":"じ|ぜん",
   "結果":"けっ|か","条件":"じょう|けん","読み切":"よ|き","数え":"かぞ","割り込":"わ|こ","集まり":"あつ",
   "分かれ":"わ","空き":"あ","攻める":"せ","辺":"へん","形":"かたち","最後の":"さい|ご",
-  "復習":"ふく|しゅう","今日":"きょう|","明日":"あした|","卒業":"そつ|ぎょう",
+  "復習":"ふく|しゅう","今日":"=きょう","明日":"=あした","上手":"=じょうず","下手":"=へた","二人":"=ふたり","一人":"=ひとり","卒業":"そつ|ぎょう",
   "間隔":"かん|かく","出題":"しゅつ|だい","登録":"とう|ろく","次回":"じ|かい",
   "予定":"よ|てい","対応":"たい|おう","件数":"けん|すう","残り":"のこ",
   "途中":"と|ちゅう","案内":"あん|ない","採点":"さい|てん","程度":"てい|ど",
   "得だ":"とく","得を":"とく","得する":"とく","人が得":"ひと|とく",
   "減ら":"へ","実質":"じっ|しつ","連続":"れん|ぞく","中盤":"ちゅう|ばん","中心":"ちゅう|しん",
-  "予告":"よ|こく","応手":"おう|しゅ","盤面":"ばん|めん","星印":"ほし|じるし","余裕手":"よ|ゆう|しゅ","自分":"じ|ぶん","同士":"どう|し","損失":"そん|しつ","含む":"ふく","判定":"はん|てい","一覧":"いち|らん","記録":"き|ろく","練習":"れん|しゅう","解け":"と","悪く":"わる","一番":"いち|ばん","目安":"め|やす","回数":"かい|すう","全部":"ぜん|ぶ","多い":"おお","角献上":"かく|けん|じょう","角":"かど","比べ":"くら","保て":"たも","終わ":"お","兎定石":"うさぎ|じょう|せき","牛定石":"うし|じょう|せき","完成":"かん|せい","入り口":"い|ぐち","丸暗記":"まる|あん|き","順番":"じゅん|ばん","順位":"じゅん|い","負け":"ま","勝っ":"か","勝ち":"か","外れ":"はず","自動":"じ|どう",
+  "予告":"よ|こく","応手":"おう|しゅ","盤面":"ばん|めん","星印":"ほし|じるし","自分":"じ|ぶん","同士":"どう|し","損失":"そん|しつ","含む":"ふく","判定":"はん|てい","一覧":"いち|らん","記録":"き|ろく","練習":"れん|しゅう","解け":"と","悪く":"わる","一番":"いち|ばん","目安":"め|やす","回数":"かい|すう","全部":"ぜん|ぶ","多い":"おお","角":"かど","比べ":"くら","保て":"たも","終わ":"お","兎定石":"うさぎ|じょう|せき","牛定石":"うし|じょう|せき","完成":"かん|せい","丸暗記":"まる|あん|き","順番":"じゅん|ばん","順位":"じゅん|い","負け":"ま","勝っ":"か","勝ち":"か","外れ":"はず","自動":"じ|どう",
   "削除":"さく|じょ","変更":"へん|こう","作成":"さく|せい","名前":"な|まえ","切り替え":"き|か",
-  "使う人":"つか|ひと","消す":"け","消え":"き","新しい":"あたら"
+  "使う人":"つか|ひと","消す":"け","消え":"き","新しい":"あたら",
+  "悪い":"わる","作り":"つく","作る":"つく","作って":"つく","作ら":"つく","大事":"だい|じ","今回":"こん|かい","示し":"しめ","示す":"しめ","開け":"あ","角献上":"かど|けん|じょう","保つ":"たも","保ち":"たも","直後":"ちょく|ご","取り合い":"と|あ","最善手":"さい|ぜん|しゅ","完成形":"かん|せい|けい","終盤形":"しゅう|ばん|けい","全体":"ぜん|たい","下辺":"か|へん","左辺":"さ|へん","右辺":"う|へん","上辺":"じょう|へん","同色":"どう|しょく","中辺":"ちゅう|へん","対局後":"たい|きょく|ご","終局後":"しゅう|きょく|ご","局面集":"きょく|めん|しゅう","文字":"も|じ","全て":"すべ","開始":"かい|し","問題集":"もん|だい|しゅう","人対戦":"にん|たい|せん","外し":"はず","日後":"にち|ご","避け":"さ","余裕手":"よ|ゆう|て","余裕":"よ|ゆう","使用中":"し|よう|ちゅう","保存":"ほ|ぞん","終了":"しゅう|りょう","再生終了":"さい|せい|しゅう|りょう","分析":"ぶん|せき","接続":"せつ|ぞく","既存":"き|そん","有力":"ゆう|りょく","期限":"き|げん","現在":"げん|ざい","見込み":"み|こ","進捗":"しん|ちょく","選択":"せん|たく","関係":"かん|けい","先生":"せん|せい","元に":"もと","元の":"もと",
+  "一方":"いっ|ぽう","入り":"はい","入り口":"い|ぐち","入る":"はい","入れず":"はい","入れません":"はい","入れて":"い","出て":"で","出な":"で","出る":"で","出ます":"で","出ません":"で","問い":"と","問わ":"と","問中":"もん|ちゅう","合わせ":"あ","小さく":"ちい","例えば":"たと","2人":"=ふたり","1人":"=ひとり","数手":"すう|て","合法手数":"ごう|ほう|しゅ|すう","空です":"から","待って":"ま","待ちくだ":"ま","調べ":"しら","調べて":"しら","起き":"お","集ま":"あつ","正解手":"せい|かい|しゅ","正解手順":"せい|かい|て|じゅん","最善手順":"さい|ぜん|て|じゅん","自力":"じ|りき","思い出":"おも|だ"
 };
 /* 単漢字の読み（語彙辞書に当たらない場合の既定） */
 const KANJI_READING={
+  調:"しら",待:"ま",使:"つか",存:"そん",元:"もと",了:"りょう",析:"せき",含:"ふく",続:"つづ",既:"き",新:"あたら",日:"にち",月:"がつ",有:"ゆう",期:"き",限:"げん",来:"き",構:"かま",消:"け",現:"あらわ",在:"ざい",約:"やく",縮:"ちぢ",込:"こ",足:"た",進:"すす",捗:"ちょく",択:"たく",重:"かさ",関:"かん",係:"けい",青:"あお",静:"しず",高:"たか",
   一:"いち",丈:"じょう",上:"うえ",下:"した",中:"なか",予:"よ",二:"に",交:"こう",人:"ひと",今:"いま",
   付:"つ",代:"だい",以:"い",伸:"の",低:"てい",何:"なに",作:"さく",例:"れい",価:"か",保:"ほ",個:"こ",
   候:"こう",値:"ち",側:"がわ",偶:"ぐう",優:"ゆう",先:"さき",入:"にゅう",全:"ぜん",共:"きょう",内:"ない",
   再:"さい",出:"だ",分:"わ",切:"き",初:"しょ",判:"はん",別:"べつ",則:"そく",前:"まえ",割:"わ",
   力:"りょく",動:"どう",勝:"か",危:"あぶ",原:"げん",収:"しゅう",取:"と",右:"みぎ",合:"ごう",同:"おな",
-  問:"と",回:"かい",場:"ば",増:"ふ",売:"う",変:"か",外:"そと",多:"おお",大:"おお",夫:"ぶ",
+  問:"もん",回:"かい",場:"ば",増:"ふ",売:"う",変:"か",外:"そと",多:"おお",大:"おお",夫:"ぶ",
   央:"おう",好:"す",始:"はじ",字:"じ",安:"あん",定:"てい",宝:"たから",実:"じっ",家:"か",対:"たい",
   小:"しょう",少:"しょう",局:"きょく",左:"ひだり",序:"じょ",度:"ど",式:"しき",引:"ひ",弱:"よわ",強:"つよ",
   形:"かたち",後:"あと",得:"え",心:"しん",思:"おも",悪:"あく",想:"そう",戦:"せん",戻:"もど",所:"しょ",
   手:"て",打:"う",扱:"あつか",持:"も",挑:"ちょう",探:"さが",接:"せっ",損:"そん",放:"ほう",敗:"はい",
-  数:"すう",斜:"なな",断:"だん",方:"ほう",族:"ぞく",明:"めい",替:"か",最:"さい",末:"まつ",枚:"まい",
+  数:"かず",斜:"なな",断:"だん",方:"ほう",族:"ぞく",明:"めい",替:"か",最:"さい",末:"まつ",枚:"まい",
   機:"き",欲:"よく",止:"と",正:"せい",歩:"ぽ",残:"のこ",段:"だん",比:"ひ",沿:"そ",法:"ほう",
   深:"ふか",減:"げん",点:"てん",無:"む",物:"もの",狙:"ねら",献:"けん",理:"り",用:"よう",由:"ゆう",
   画:"が",番:"ばん",癖:"くせ",白:"しろ",盤:"ばん",直:"なお",相:"あい",真:"ま",石:"いし",確:"かく",
@@ -645,12 +765,12 @@ const KANJI_READING={
   奇:"き",条:"じょう",件:"けん",結:"けつ",果:"か",事:"こと",善:"ぜん",
   名:"な",案:"あん",移:"うつ",責:"せ",識:"しき",採:"さい",程:"ほど",途:"と",添:"そ",
   気:"き",反:"はん",受:"う",意:"い",横:"よこ",注:"ちゅう",苦:"くる",転:"てん",不:"ふ",材:"ざい",周:"まわ",利:"り",備:"び",準:"じゅん",許:"ゆる",逆:"ぎゃく",
-  隣:"となり",集:"あつ",面:"めん",題:"だい",黄:"き",黒:"くろ",漢:"かん",学:"がく",年:"ねん"
+  隣:"となり",集:"しゅう",面:"めん",題:"だい",黄:"き",黒:"くろ",漢:"かん",学:"がく",年:"ねん"
 };
 const isKanji=ch=>ch>="一"&&ch<="鿿";
 const WORD_KEYS=Object.keys(WORD_READINGS).sort((a,b)=>b.length-a.length);
 function rubyChar(ch,reading){
-  if(!reading||KANJI_GRADE[ch]===undefined||KANJI_GRADE[ch]<=kanjiGrade)return esc(ch);
+  if(!reading||kanjiGradeOf(ch)<=kanjiGrade)return esc(ch);
   return `<ruby>${esc(ch)}<rt>${esc(reading)}</rt></ruby>`;
 }
 function rubyHTML(text){
@@ -660,7 +780,13 @@ function rubyHTML(text){
     let matched=null;
     for(const w of WORD_KEYS){if(text.startsWith(w,i)){matched=w;break;}}
     if(matched){
-      const readings=WORD_READINGS[matched].split("|");let ri=0;
+      const whole=WORD_READINGS[matched];
+      if(whole[0]==="="){ // 熟字訓は、字ごとに分けずまとめてふりがなを付ける
+        out+=[...matched].some(ch=>isKanji(ch)&&kanjiGradeOf(ch)>kanjiGrade)
+          ?`<ruby>${esc(matched)}<rt>${esc(whole.slice(1))}</rt></ruby>`:esc(matched);
+        i+=matched.length;continue;
+      }
+      const readings=whole.split("|");let ri=0;
       for(const ch of matched)out+=isKanji(ch)?rubyChar(ch,readings[ri++]):esc(ch);
       i+=matched.length;continue;
     }
@@ -758,20 +884,24 @@ const STAGES={
   intro:{
     kids:"はじめのうちは、たくさん返すと相手に場所をプレゼントしちゃうんだ。少なく返す方が強いよ。",
     normal:"序盤に多く返すと、相手の打てる場所が増えます。少なく返す手・中割りが強い手です。",
-    detail:"序盤の評価は石数ではなく機動力です。開放度（返した石に接する空きマスの数）が大きい手は、相手の合法手を増やします。"
+    detail:"序盤の評価は石数ではなく機動力です。開放度（返した石ごとに、接する空きマスを数えて足した数）が大きい手は、相手の合法手を増やします。"
   },
   card:{name:"たくさん取るな",formal:"開放度・中割り・機動力",
     text:{kids:"はじめは、少なく返すのがコツ。最後はたくさん返して回収だよ。",normal:"序盤は少なく返す。終盤は回収に回る。",detail:"開放度の小さい中割りで機動力を保つ。終盤は石数回収へ切り替える（Stage 7〜8）。"}},
   mission:{kids:"「たくさん取るマン」と対局して、はじめのうちは少なく返す手を3回打ってみよう！",normal:"実戦ミッション：「たくさん取るマン」相手に、序盤10手以内で2枚以下しか返さない手を3回打つ。",detail:"実戦ミッション：「たくさん取るマン」相手に序盤10手以内で返し2枚以下の手を3回。勝敗は問いません。"},
   steps:[
     {type:"compare",color:"W",candidates:["e6","f2"],answer:"f2",
+     check:{method:"playout",games:240,date:"2026-12-26",f2:21.6,e6:10.8},
      board:["···●○○··","···○●···","·●○○●●··","·●·●●···","·●·●●●··","········","········","········"]},
     {type:"compare",color:"W",candidates:["f7","f3"],answer:"f3",
+     check:{method:"playout",games:120,date:"2026-12-26",f3:12.7,f7:-1.1},
      board:["········","··●○·●··","·○○○●·●·","··●●●○○·","···●●●··","····●●●·","········","········"]},
-    {type:"compare",color:"B",candidates:["g2","d7"],answer:"d7",
-     board:["···●····","···●○○··","···●○○··","·○○●○○··","··○○○○··","··●·●···","·●○·····","········"]},
-    {type:"compare",color:"B",candidates:["c3","d3"],answer:"d3",
-     board:["········","········","····○○○·","·○○○○···","○○○○○●··","··●·●●··","··○●●●··","········"]}
+    {type:"compare",color:"W",candidates:["d7","e1"],answer:"e1",
+     check:{method:"playout",games:24,date:"2026-12-26",e1:24.8,d7:-9.5},
+     board:["··○●····","··●○●···","·●●●●●●·","●●●●●●○·","·●○●●○○·","···●·●○·","········","········"]},
+    {type:"compare",color:"B",candidates:["d8","e3"],answer:"e3",
+     check:{method:"playout",games:24,date:"2026-12-26",e3:13.2,d8:-19.2},
+     board:["········","········","···●·●○·","···○●○··","···○○●●·","···○○○··","···○○···","··○·····"]}
   ]
 },
 4:{
@@ -791,42 +921,45 @@ const STAGES={
     detail:"実戦ミッション：「まん中マン」と1局。自分の手の直後に相手の合法手数が3以下（パス含む）になる手を2回。勝敗ではなく機動力の実践を評価します。"},
   steps:[
     {type:"compare",color:"B",candidates:["d7","h7"],answer:"h7",
+     check:{method:"playout",games:40,date:"2026-12-26",h7:33.6,d7:14.1},
      board:["·······●","·○○○···●","·○○○○○○●","●○○○○○○○","●○○○○●○●","●·○·○○○●","····○·○·","·····●·○"],
      q:{kids:"きいろの2つ、どっちがいいと思う？たくさん返す方かな？",
         normal:"黄色の2候補、どちらが良い手でしょう？返す枚数だけで決めないでください。",
         detail:"d7とh7を比較してください。返し枚数ではなく、打ったあとの相手の合法手数で考えましょう。"},
-     ok:{kids:"相手の 置ける場所を 0にすると、パスに できるよ。1枚だけ返しても、すごい手だね！",
+     ok:{kids:"相手の置ける場所を0にすると、パスにできるよ。1枚だけ返しても、すごい手だね！",
         normal:"相手の合法手を減らす手が強い。0にすればパスを取れる。h7は1枚返すだけでも最善です。",
         detail:"機動力の差が中盤の評価の中心。h7は相手の合法手を0にし、実質2手連続で打てる。d7は3枚返しても相手に7か所残ります。"},
      ng:{kids:"たくさん返したくなるよね。数字を見てみよう。相手の場所が7か所も残っちゃう。もう一度選んでみて！",
         normal:"3枚返せますが、相手の合法手が7か所も残ります。数字を比べて、もう一度選びましょう。",
-        detail:"d7は返し3枚でも相手の合法手7か所。機動力で大きく負けます。もう一度選びましょう。"},
+        detail:"d7は返し3枚でも相手の合法手7か所。機動力の差が大きく縮みます。もう一度選びましょう。"},
      hints:[{kids:"相手の置ける場所が少なくなる方を選んでね",normal:"打ったあと、相手の合法手が少なくなる方です",detail:"相手の合法手数を0にできる手があります"},
             {kids:"1枚だけ返す方で、相手はパスになるよ",normal:"1枚だけ返すh7で、相手はパスになります",detail:"正解はh7。相手の合法手が0になります"}]},
-    {type:"compare",color:"W",candidates:["c7","c1"],answer:"c1",
-     board:["·○·●●●○·","●●○●●●○○","··●●●●○○","·●●●●●·○","··●●●●··","···●·●··","········","········"],
+    {type:"compare",color:"W",candidates:["d7","f7"],answer:"d7",
+     check:{method:"playout",games:24,date:"2026-12-26",d7:12.1,f7:-6.1},
+     board:["○○○○○○··","○○●●●●··","○○○○●●··","○○○●●●··","●○○●●●··","●○●●●●··","●●○·····","●●○○····"],
      q:{kids:"きいろの2つ、どっちがいいと思う？",
         normal:"黄色の2候補、どちらが良い手でしょう？",
-        detail:"c7とc1を比較してください。返し枚数と、打ったあとの相手の合法手数を見ましょう。"},
-     ok:{kids:"返す枚数は同じ3枚でも、相手の場所は8か所と1か所でずいぶんちがうね！",
-        normal:"どちらも3枚返しますが、相手の合法手は8か所と1か所。返す枚数が同じでも、相手の場所がずいぶん違います。",
-        detail:"返し3枚同士でも機動力は大違い。c1は相手の合法手を1か所に絞ります。石数ではなく合法手数で比べましょう。"},
-     ng:{kids:"返す枚数は同じ3枚だよ。相手の置ける場所の数を見てみよう。もう一度！",
-        normal:"返す枚数は同じ3枚です。相手の合法手の数を比べて、もう一度選びましょう。",
-        detail:"返し枚数は同じ3枚。相手の合法手数が8か所と1か所で違います。もう一度選びましょう。"},
-     hints:[{kids:"返す枚数じゃなくて、相手の場所の数で選んでね",normal:"返し枚数ではなく、相手の合法手数で選びましょう",detail:"相手の合法手を1か所にできる手があります"},
-            {kids:"上の辺の方がいいんだよ",normal:"上の辺のc1が正解です",detail:"正解はc1。相手の合法手が1か所になります"}]},
+        detail:"d7とf7を比較してください。返し枚数と、打ったあとの相手の合法手数を見ましょう。"},
+     ok:{kids:"4枚返して、相手の場所を2か所にできたね！相手は、すきな場所に置けなくてこまっているよ。",
+        normal:"d7は4枚返しても、相手の合法手は2か所だけです。返す枚数よりも、相手の場所の数を見て選べました。",
+        detail:"d7は返し4枚・開放度1で、相手の合法手はe7とe8の2か所。f7は返し7枚・開放度18で、相手に10か所残ります。"},
+     ng:{kids:"7枚も返せるね。でも、相手の場所が10か所もできちゃう。数字を見て、もう一度！",
+        normal:"7枚返せますが、相手の合法手が10か所できます。数字を比べて、もう一度選びましょう。",
+        detail:"f7は返し7枚・開放度18で、相手の合法手は10か所。機動力の差で不利になります。もう一度選びましょう。"},
+     hints:[{kids:"打ったあと、相手はどこに置けるかな？",normal:"打ったあとの相手の合法手数で選びましょう",detail:"相手の合法手を2か所にできる手があります"},
+            {kids:"左の方が、相手の場所が少なくなるよ",normal:"左側のd7が正解です",detail:"正解はd7。相手の合法手が2か所になります"}]},
     {type:"compare",color:"B",candidates:["f7","e1"],answer:"e1",
+     check:{method:"playout",games:40,date:"2026-12-26",e1:47.9,f7:42.8},
      board:["·○·●····","·○○○○○○○","·○○●○●○○","·○●○●○·○","·○○●●○○·","·○●○○○·●","○○○○····","········"],
      q:{kids:"きいろの2つ、どっちがいいと思う？",
         normal:"黄色の2候補、どちらが良い手でしょう？",
         detail:"f7とe1を比較してください。返し枚数と相手の合法手数、どちらで判断しますか。"},
      ok:{kids:"2枚だけ返して、相手の場所を1か所にできたね！",
         normal:"e1は2枚返すだけですが、相手の合法手を1か所に減らせます。",
-        detail:"e1は返し2枚・相手の合法手1か所。f7は4枚返しても相手に6か所残り、機動力で負けます。"},
+        detail:"e1は返し2枚・相手の合法手1か所。f7は4枚返しても相手に6か所残り、機動力の差が縮みます。"},
      ng:{kids:"たくさん返したくなるよね。でも相手の場所が6か所も残っちゃう。数字を見て、もう一度！",
         normal:"4枚返せますが、相手の合法手が6か所残ります。数字を比べて、もう一度選びましょう。",
-        detail:"f7は返し4枚でも相手の合法手6か所。機動力の差で負けます。もう一度選びましょう。"},
+        detail:"f7は返し4枚でも相手の合法手6か所。e1より機動力の差が縮みます。もう一度選びましょう。"},
      hints:[{kids:"相手の置ける場所が少なくなる方を選んでね",normal:"打ったあと、相手の合法手が少なくなる方です",detail:"相手の合法手を1か所にできる手があります"},
             {kids:"上の辺の方がいいんだよ",normal:"上の辺のe1が正解です",detail:"正解はe1。相手の合法手が1か所になります"}]}
   ]
@@ -862,35 +995,38 @@ const STAGES={
     normal:"実戦ミッション：対局で辺の形を意識して打つ。山を作るか、ウイングを避ける。",
     detail:"実戦ミッション：対局で辺の形を1つ作る／相手のウイング・ブロックを攻める。勝敗は問いません。"},
   steps:[
-    {type:"compare",compareMode:"shape",color:"B",candidates:["f8","g1"],answer:"g1",
-     shapeLabels:{g1:"山",f8:"ウイング"},
-     board:["·●●●●●··","··○○○·○·","·●○●○·●·","··○●○●··","·●●○●○··","··○●●●··","···●○○○·","·●●●●···"],
+    {type:"compare",compareMode:"shape",color:"B",candidates:["b6","g1"],answer:"g1",
+     check:{method:"playout",games:24,date:"2026-12-26",g1:34.9,b6:-23.6},
+     shapeLabels:{g1:"山",b6:"辺はそのまま"},
+     board:["·●●●○○··","·○○○○○○·","○○○○●○··","○○○○○···","○○○○○···","····○○··","····○···","········"],
      q:{kids:"きいろの2つ、どっちがいいと思う？g1はすみのとなりだよ。罠だったはずだけど、今回はどうかな？",
         normal:"黄色の2候補、どちらが良いでしょう？g1は角の隣です。罠のはずですが、今回はどうでしょう？",
-        detail:"f8とg1を比較してください。g1はCマスですが、上の辺b1〜f1が黒でそろっています。"},
+        detail:"b6とg1を比較してください。g1はCマスですが、打つと上の辺がどうなるかを考えましょう。"},
      ok:{kids:"g1で上の辺が6枚そろって「山」になったよ！白は両すみに置けないんだ。辺がつながるなら、すみのとなりでも置いていいんだね。",
         normal:"g1でb1〜g1の6枚がそろい「山」になりました。白はa1・h1のどちらにも置けません。辺がつながるなら、角の隣でも打てる例外です。",
-        detail:"山は辺の6マス占拠です。g1はCマスですが辺がつながって完成するため例外で、白の合法手にa1・h1がありません。f8は2枚返しても下辺がウイングのままです。"},
-     ng:{kids:"f8は2枚返せるけど、下の辺は5枚の「ウイング」のまま。g8が空いているのが弱点だよ。上の辺を見てみよう。",
-        normal:"f8は2枚返せますが、下辺は5枚の「ウイング」のままです。空いたg8が弱点になります。上の辺を見てみましょう。",
-        detail:"f8は返し2枚でも下辺b8〜f8のウイングで、g8が弱点です。g1で山を完成させる方が形が良くなります。もう一度選びましょう。"},
-     hints:[{kids:"上の辺はあと1枚で6枚そろうよ",normal:"上の辺はあと1枚で6枚そろいます",detail:"b1〜f1が黒です。g1で山が完成します"},
+        detail:"g1でe1・f1・f2が返り、b1〜g1の山が完成します。打つ前は白a1が合法手でしたが、打った後の白の合法手はf4だけです。"},
+     ng:{kids:"b6は6枚返せるけど、白が左上のすみを取れるままだよ。上の辺を見てみよう。",
+        normal:"b6は6枚返せますが、白a1の角が残ります。上の辺を見てみましょう。",
+        detail:"b6は返し6枚でも白a1の角を許し、相手の合法手は8か所です。g1なら白は両角に置けません。もう一度選びましょう。"},
+     hints:[{kids:"上の辺を全部黒にできる手があるよ",normal:"上の辺を黒でそろえられる手があります",detail:"b1〜g1を黒でそろえられます"},
             {kids:"すみのとなりでも、辺がつながるなら大丈夫だよ",normal:"辺がつながるなら、角の隣でも打てます",detail:"正解はg1。山の完成です"}]},
-    {type:"compare",compareMode:"shape",color:"B",candidates:["g7","a1"],answer:"a1",
-     shapeLabels:{a1:"すみ＋ブロック攻め",g7:"形はそのまま"},
+    {type:"compare",compareMode:"shape",color:"B",candidates:["a1","b1"],answer:"a1",
+     check:{method:"playout",games:40,date:"2026-12-26",a1:27.6,b1:-0.8},
+     shapeLabels:{a1:"すみ＋ブロック攻め",b1:"片方だけC打ち"},
      board:["··○○○○··","·○○○○○○·","·●●○●●●·","··●○●○··","·○○●○●··","··●●○○··","···○●···","········"],
      q:{kids:"白の辺は4枚、その下も白だよ。どう攻めるのがいいと思う？",
         normal:"白は辺4枚とその下がそろった形です。どう攻めるのが良いでしょう？",
-        detail:"白のピュアブロック（辺c1〜f1と、その下の白）です。g7とa1を比較してください。"},
+        detail:"白のピュアブロック（辺c1〜f1と、その下の白）です。a1とb1を比較してください。"},
      ok:{kids:"まずa1のすみだよ。次にh1も取って両すみにすると、辺の白を全部返す狙いができるんだ。",
         normal:"まずa1の角です。次にh1も取って両角にし、辺の白をまとめて返す狙いができます。",
-        detail:"ピュアブロックは両角から攻めます。a1→h1と両角を取り、g1（f2を返す）→b1で辺c1〜f1を含む白をまとめて返すToFの狙いです。白の応手で手順は変わります。g7は3枚返しても白h8の角を許します。"},
-     ng:{kids:"g7は3枚返せるけど、白にh8のすみを取られちゃうよ。白の辺の形を攻めてみよう。",
-        normal:"g7は3枚返せますが、白にh8の角を取られます。白の辺の形を攻めましょう。",
-        detail:"g7は返し3枚でも白h8を許し、ブロックはそのままです。両角から攻めるa1が正解です。もう一度選びましょう。"},
+        detail:"ピュアブロックは両角から攻めます。a1→h1と両角を取り、g1（f2を返す）→b1で辺c1〜f1を含む白をまとめて返すToFの狙いです。白の応手で手順は変わります。b1は3枚返しても白a1の角を許します。"},
+     ng:{kids:"b1は3枚返せるけど、白に左上のすみを取られちゃうよ。先にすみを取れないかな？",
+        normal:"b1は3枚返せますが、白にa1の角を取られます。先に角を取れないか考えましょう。",
+        detail:"b1は返し3枚でも白a1を許します。同じ場所から攻めるなら、先に角a1を取る方が正解です。もう一度選びましょう。"},
      hints:[{kids:"白の辺は、すみから攻めるよ",normal:"辺の形は角から攻めます",detail:"両角を取るのがToFの入り口です"},
             {kids:"左上のすみだよ",normal:"左上の角a1です",detail:"正解はa1。次にh1を狙います"}]},
     {type:"compare",compareMode:"shape",color:"B",candidates:["b1","b7"],answer:"b7",
+     check:{method:"playout",games:40,date:"2026-12-26",b7:5.5,b1:-36.3},
      shapeLabels:{b1:"片方だけC打ち",b7:"別の場所"},
      board:["··○○○○··","·○○●○·●·","·●·●○●··","··○●○●··","·●●○●○··","··○○●●··","···●○···","········"],
      q:{kids:"b1は2枚返せるよ。置いていいと思う？",
@@ -1260,6 +1396,7 @@ function boardHTML(board,opts={}){
     if(!stone&&opts.regions&&opts.regions.has(key))cls.push("region-"+opts.regions.get(key));
     if(opts.candidates&&opts.candidates.has(key))cls.push("candidate");
     else if(opts.legal&&opts.legal.has(key))cls.push("legal");
+    if(opts.marks&&opts.marks.has(key))cls.push("mark");
     if(opts.advice===key)cls.push("advice");
     if(opts.last===key)cls.push("last");
     if(opts.flash===key)cls.push("corner-flash");
@@ -1286,7 +1423,8 @@ const MISTAKE_TYPES=[
   {key:"cornerGive",label:"角献上",stage:2},
   {key:"overTake",label:"取りすぎ",stage:3},
   {key:"oppPlace",label:"相手の場所を増やした",stage:4},
-  {key:"missedCorner",label:"角の取り逃がし",stage:1}
+  {key:"missedCorner",label:"角の取り逃がし",stage:1},
+  {key:"endgame",label:"最後の数えまちがい",stage:8}
 ];
 function mistakeCounts(){
   const m=(progress.mistakes&&typeof progress.mistakes==="object")?progress.mistakes:{};
@@ -1331,6 +1469,7 @@ const REVIEW_TAG_REASONS={
   "決まった形":{kids:"定石の形をなぞると、理由が見えてくるよ。",normal:"定石は考え方の集まりなので、理由で覚えます。",detail:"定石の手は開放度と機動力の考え方で説明できます。"},
   "辺の形":{kids:"辺の形は、すみと辺がつながるかで強さが変わるよ。",normal:"辺の形は、角と辺がどうつながるかで強さが変わります。",detail:"山・ウイング・ブロック・ストナーなど、辺の形で角の取り合いが決まります。"},
   "最後に打つ人が得":{kids:"1つ・3つの空きから打つと、最後の1手を自分が打てるよ。",normal:"奇数個の空きエリアから打つと、最後の1手を自分が打てます。",detail:"偶数理論で空きエリアの偶奇を見て、最後の1手を取りにいきます。"},
+  "先を読む":{kids:"自分が打って、相手が打って、その次はどうなるかな？そこまで考えると強くなるよ。",normal:"自分の手だけでなく、相手の次の手まで考えて選びます。",detail:"数手先までの見込みで比べ、相手の一番いい手に対しても悪くならない手を選びます。"},
   "最後は数える":{kids:"空きが少なくなったら、最後まで数えて打とう。",normal:"空きが少なくなったら、最後まで読んで石差を数えます。",detail:"空き8マス程度からは完全読みで石差を比べます。"}
 };
 /* パターン集で見た形の復習問題。答えは盤面で検証済みの手
@@ -1340,14 +1479,14 @@ const PATTERN_REVIEW={
     kids:"山があると白は両すみに置けないから、黒はa1のすみを取れるよ。",
     normal:"山（辺6マス）があるため白は両角に入れず、黒はa1を取れます。",
     detail:"山はb1〜g1の6マス占拠で、白の合法手にa1・h1がなく、黒a1が確定石になります。"}},
-  "corner-edge":{color:"B",answer:"c7",tag:"確定石",lesson:1,reason:{
-    kids:"a1からf1は返されない宝物で、c7に置くと相手の置ける場所がいちばん少なくなるよ。",
-    normal:"a1〜f1は確定石で、c7は相手の合法手を一番少なくします。",
-    detail:"a1〜f1が確定石で、c7は返し2枚・相手の合法手15か所と最小です。"}},
-  center:{color:"B",answer:"h4",tag:"中割り・機動力",lesson:4,reason:{
-    kids:"黒の石は少なくても置ける場所が多くて、h4に置くと白の場所は4か所になるよ。",
-    normal:"石数が少なくても合法手が多く、h4で白の合法手を4か所に減らせます。",
-    detail:"中割りで機動力を保つ形で、h4は返し1枚・相手の合法手4か所です（a2も4か所ですが角a1を渡します）。"}},
+  "corner-edge":{color:"B",answer:"c7",accept:"good",tag:"確定石",lesson:1,reason:{
+    kids:"左上のすみから続く6枚は、もう返されない宝物だよ。だから、残りの場所をゆっくり選べるんだ。",
+    normal:"a1〜f1は確定石です。角を渡さない手なら、余裕を持って進められます。",
+    detail:"a1〜f1が確定石です。例えばc7は返し2枚・相手の合法手15か所で、角も渡しません。"}},
+  center:{color:"B",answers:["a8","h8"],tag:"中割り・機動力",lesson:4,reason:{
+    kids:"黒の石は少なくても、置ける場所がたくさんあるね。だから、下のすみを2つともねらえるんだ。",
+    normal:"石数が少なくても合法手が多いので、a8・h8の角を選べます。",
+    detail:"黒の合法手は21か所で、白が4か所しか打てない間に、a8・h8の角を選べます。"}},
   parity:{color:"B",answer:"g8",tag:"偶数理論",lesson:7,reason:{
     kids:"空きの数を数えると、g8から打つと最後の1手も黒が打てるよ。",
     normal:"空きエリアの偶奇を見ると、g8から打つと最後の1手を黒が打てます。",
@@ -1364,10 +1503,10 @@ const PATTERN_REVIEW={
     kids:"片方だけC打ちだと、白に両すみを取られちゃうよ。",
     normal:"片方だけC打ちはストナー攻めを受け、両角を取られます。",
     detail:"片方だけC打ちした形はストナー攻めを受け、白a1・h1の両角が狙われます。"}},
-  wall:{color:"B",answer:"d1",tag:"壁・機動力",lesson:3,reason:{
-    kids:"取りすぎて壁になると、黒の置ける場所は2か所だけになっちゃうよ。",
-    normal:"取りすぎた壁では、黒の合法手が2か所しかありません。",
-    detail:"壁の形で黒22枚・白8枚でも合法手は黒2か所・白23か所で、d1の方が相手の合法手が少なくなります。"}}
+  wall:{color:"W",answers:["h1","h8"],tag:"壁・機動力",lesson:3,reason:{
+    kids:"黒が取りすぎて壁になると、白はすみを自由に取れちゃうよ。",
+    normal:"黒が取りすぎた壁では、白は23か所に置けて、角も2つ取れます。",
+    detail:"壁の形では黒22枚・白8枚でも、合法手は黒2か所・白23か所です。白はh1・h8の角を取れます。"}}
 };
 function localDateStr(d){
   const p=n=>String(n).padStart(2,"0");
@@ -1420,9 +1559,29 @@ function sanitizeReviewItem(it){
     created:/^\d{4}-\d{2}-\d{2}$/.test(it.created||"")?it.created:it.due
   };
 }
+/* 保存済みの復習を、今の問題データに合わせる。
+   問題を差し替えたとき、前の版の正解がいつまでも出題されないようにする */
+let lessonStepIndex=null;
+function refreshReviewItem(it){
+  if(it.source==="lesson"){
+    if(!lessonStepIndex){
+      lessonStepIndex=new Map();
+      for(const n of Object.keys(STAGES))for(const st of STAGES[n].steps)
+        lessonStepIndex.set(boardToString(parseBoard(st.board))+st.color,st);
+    }
+    const st=lessonStepIndex.get(it.board+it.color);
+    if(!st||(st.answer&&st.answer!==it.answer))return null;
+    if(st.candidates)it.candidates=st.candidates.slice();
+  }else if(it.source==="pattern"&&it.patternKey){
+    const def=PATTERN_REVIEW[it.patternKey];
+    if(!def||def.color!==it.color||!(def.answers||[def.answer]).includes(it.answer))return null;
+    it.answers=def.answers||null;it.accept=def.accept||"exact";it.reason=def.reason;
+  }
+  return it;
+}
 function reviewQueue(){
   const raw=Array.isArray(progress.reviewQueue)?progress.reviewQueue:[];
-  const items=raw.map(sanitizeReviewItem).filter(Boolean);
+  const items=raw.map(sanitizeReviewItem).filter(Boolean).map(refreshReviewItem).filter(Boolean);
   progress.reviewQueue=items;
   return items;
 }
@@ -1486,7 +1645,7 @@ function registerPatternReview(p){
   registerReview({source:"pattern",title:`パターン集「${p.name}」`,
     board:parseBoard(p.board),color:def.color,
     answer:def.answer||def.answers[0],answers:def.answers||null,
-    accept:"exact",tag:def.tag,reason:def.reason,
+    accept:def.accept||"exact",tag:def.tag,reason:def.reason,
     lessonStage:def.lesson,patternKey:p.key},false);
 }
 function reviewCardHTML(){
@@ -1774,7 +1933,7 @@ function renderStep(view){
     ${guideHTML(`Stage ${lesson.stageNo}「${s.title}」 ${lesson.stepIdx+1}/${s.steps.length}`,guideText,lesson.stepIdx,s.steps.length)}
     <div class="board-zone">${boardHTML(lesson.board,{
       legal:showLegal?keySet(legal):null,candidates:cand,regions,
-      last:view.last,placed:view.placed,flipped:view.flipped,flash:view.flash,
+      last:view.last,placed:view.placed,flipped:view.flipped,flash:view.flash,marks:view.marks,
       showCoords:layer!=="kids"})}</div>
     ${st.showRegions?`<div class="region-legend">
       <span><span class="swatch odd"></span>${esc(T({kids:"きいろ＝1・3・5この場所",normal:"黄色＝奇数個の空き",detail:"黄色＝奇数個の空きエリア"}))}</span>
@@ -1887,12 +2046,15 @@ function compareTableHTML(rows){
         <td>${r.last==="B"?"黒":"白"}</td></tr>`).join("")}
     </table></div>`;
   }
-  const head=layer==="detail"
-    ?`<tr><th>手</th><th>返す枚数</th><th>相手の場所</th><th>開放度</th></tr>`
-    :`<tr><th>手</th><th>返す枚数</th><th>相手の置ける場所</th></tr>`;
+  const showOpen=layer==="detail"||lesson.stageNo===3;
+  const head=`<tr><th>手</th><th>返す枚数</th><th>${showOpen?"相手の場所":"相手の置ける場所"}</th>${
+    showOpen?`<th>${layer==="detail"?"開放度":"まわりの空き"}</th>`:""}</tr>`;
+  const note=!showOpen?"":layer==="detail"
+    ?"開放度は、返した石ごとに周りの空きマスを数えて足した数です。同じ空きマスも重ねて数えるので、盤の印の数より大きくなることがあります。"
+    :T({kids:"盤の印は、置いた手で返した石のまわりの空きだよ。",normal:"盤の印は、打った手で返した石の周りの空きマスです。"});
   return `<div class="compare"><table>${head}${rows.map(r=>
-    `<tr class="${r.good?"good":""}"><td>${r.coord}${r.good?" ◎":""}</td><td>${r.flips}枚</td><td>${r.oppLegal}か所${r.oppLegal===0?"（パス）":""}</td>${layer==="detail"?`<td>${r.open}</td>`:""}</tr>`
-  ).join("")}</table></div>`;
+    `<tr class="${r.good?"good":""}"><td>${r.coord}${r.good?" ◎":""}</td><td>${r.flips}枚</td><td>${r.oppLegal}か所${r.oppLegal===0?"（パス）":""}</td>${showOpen?`<td>${layer==="detail"?r.open:r.cells}</td>`:""}</tr>`
+  ).join("")}</table>${note?`<p class="compare-note">${esc(note)}</p>`:""}</div>`;
 }
 function answerCompare(move){
   const st=step();
@@ -1902,7 +2064,7 @@ function answerCompare(move){
     const after=applyMove(lesson.board,m,st.color);
     const row={coord:c,flips:m.flips.length,
       oppLegal:legalMoves(after,opp(st.color)).length,
-      open:openness(lesson.board,m,st.color),good:c===st.answer,
+      open:openness(lesson.board,m,st.color),cells:openCells(lesson.board,m,st.color).size,good:c===st.answer,
       shape:st.shapeLabels?st.shapeLabels[c]:""};
     if(st.compareMode==="final"){
       const solved=solveExact(after,opp(st.color));
@@ -1912,6 +2074,7 @@ function answerCompare(move){
     return row;
   });
   lesson.compareRows=rows;
+  const marks=lesson.stageNo===3?openCells(lesson.board,move,st.color):null;
   document.body.classList.add("compact-board");
   const correct=coord(move.x,move.y)===st.answer;
   if(!correct)registerLessonReview(lesson.stageNo,st);
@@ -1919,7 +2082,7 @@ function answerCompare(move){
   lesson.phase=correct?"clear":"retry";
   lesson.guide=correct?(st.ok||COMPARE_TEXT.ok):(st.ng||COMPARE_TEXT.ng);
   renderStep({last:moveKey(move),placed:moveKey(move),
-    flipped:new Set(move.flips.map(([fx,fy])=>fx+","+fy))});
+    flipped:new Set(move.flips.map(([fx,fy])=>fx+","+fy)),marks});
 }
 
 /* ================= tsume (Stage 8 つめリバーシ) ================= */
@@ -2370,7 +2533,8 @@ function advancePatternReplay(){
 const AI_TYPES={
   greedy:{name:"たくさん取るマン",desc:{kids:"いちばん多く返すよ",normal:"返し枚数だけを見る相手",detail:"貪欲：返し枚数最大。開放度を無視する"}},
   corner:{name:"すみねらいマン",desc:{kids:"すみをねらってくるよ",normal:"角を最優先する相手",detail:"角最優先、X・C回避。辺の形は見ない"}},
-  center:{name:"まん中マン",desc:{kids:"まん中に集まってくるよ",normal:"少なく返して中央に集まる相手",detail:"返し少・開放度低を好む。終盤は弱い"}}
+  center:{name:"まん中マン",desc:{kids:"まん中に集まってくるよ",normal:"少なく返して中央に集まる相手",detail:"返し少・開放度低を好む。終盤は弱い"}},
+  teacher:{name:"先生",desc:{kids:"いちばん強いよ。なれてきたらいどんでみよう",normal:"先を読んで打つ、一番強い相手",detail:`${SEARCH_DEPTH}手先まで読み、空き${EXACT_EMPTIES}マスからは最後まで読み切る`}}
 };
 let game=null;
 function showGameSetup(preselectAI,prevSel){
@@ -2438,71 +2602,116 @@ function isHumanTurn(){
   return game.sel.ai==="two"||game.turn===game.sel.human;
 }
 
-/* アドバイス：おすすめ手を1つ選び、考え方タグで理由を言う */
-function adviceFor(board,color){
-  const moves=legalMoves(board,color);
-  if(!moves.length)return null;
-  const empties=board.flat().filter(c=>!c).length;
-  const endgame=empties<=10;
-  const evals=moves.map(m=>{
-    const after=applyMove(board,m,color);
-    const oppLegal=legalMoves(after,opp(color)).length;
-    const givesCorner=cornerMoves(after,opp(color)).length>0;
-    const nearEmptyCorner=!isCorner(m.x,m.y)&&CORNERS.some(([cx,cy])=>
-      !board[cy][cx]&&Math.abs(cx-m.x)<=1&&Math.abs(cy-m.y)<=1);
-    const open=openness(board,m,color);
-    let score=(isCorner(m.x,m.y)?10000:0)
-      -(givesCorner?5000:0)-(nearEmptyCorner?140:0)
-      +(oppLegal===0?900:-oppLegal*18)
-      +(endgame?m.flips.length*9-open*1.5:-m.flips.length*4-open*6);
-    return{m,oppLegal,givesCorner,open,score};
+/* 手の良し悪しは先読み（Deep.rate）で決め、理由は考え方タグで言う。
+   タグは、その手に本当に当てはまるものだけを使う */
+const CORNER_MARGIN=3;   // 取れる角が最善から3石以内なら、角をすすめる
+const GIVE_MARGIN=8;     // 角を渡す手は、ほかより8石以上良いと見込めるときだけ選ぶ
+function rateBoard(board,color){
+  const rated=Deep.rate(board,color),legal=legalMoves(board,color);
+  const evals=rated.moves.map(v=>{
+    const m=legal.find(l=>l.x===v.x&&l.y===v.y),after=applyMove(board,m,color);
+    return{move:m,value:v.value,flips:m.flips.length,
+      oppLegal:legalMoves(after,opp(color)).length,
+      givesCorner:cornerMoves(after,opp(color)).length>0,
+      open:openness(board,m,color)};
   });
-  evals.sort((a,b)=>b.score-a.score);
-  const best=evals[0],m=best.m,c=coord(m.x,m.y);
+  return{exact:rated.exact,empties:rated.empties,best:rated.best,evals};
+}
+function pickBest(rated){
+  const{evals,exact,best}=rated;
+  if(exact){
+    const same=evals.filter(e=>e.value===best);
+    return same.find(e=>isCorner(e.move.x,e.move.y))||same.find(e=>!e.givesCorner)||same[0];
+  }
+  const corners=evals.filter(e=>isCorner(e.move.x,e.move.y)&&best-e.value<=CORNER_MARGIN);
+  if(corners.length)return corners[0];
+  const safe=evals.filter(e=>!e.givesCorner);
+  const pool=safe.length&&best-safe[0].value<GIVE_MARGIN?safe:evals;
+  const near=pool.filter(e=>pool[0].value-e.value<=1);
+  return near.slice().sort((a,b)=>(a.oppLegal+a.flips+a.open*.3)-(b.oppLegal+b.flips+b.open*.3))[0];
+}
+const signed=v=>(v>0?"+":"")+v;
+function adviceFor(board,color,rated=rateBoard(board,color)){
+  if(!rated.evals.length)return null;
+  const{evals,exact}=rated,best=pickBest(rated),m=best.move,c=coord(m.x,m.y);
+  const others=evals.filter(e=>e!==best);
   const maxOppLegal=Math.max(...evals.map(e=>e.oppLegal));
-  const someGiveCorner=evals.some(e=>e.givesCorner);
-  const nums=`返し${m.flips.length}枚・相手の合法手${best.oppLegal}か所・開放度${best.open}`;
+  const nums=`返し${best.flips}枚・相手の合法手${best.oppLegal}か所・開放度${best.open}`
+    +(exact?`・読み切りで石差${signed(best.value)}`:"");
+  const temptingTrap=others.some(e=>e.givesCorner&&e.flips>=best.flips);
+  const greedyOther=others.some(e=>e.flips>=best.flips+2&&e.open>best.open);
   let tag,text;
   if(isCorner(m.x,m.y)){
     tag="すみは宝物";
     text={kids:`おすすめは★の場所だよ。「${tag}」取れるすみは、まず取ろう！`,
       normal:`おすすめは★${c}。「${tag}」角は確定石なので、まず取ります。`,
       detail:`おすすめは★${c}（考え方：${tag}）。${nums}。角は確定石の起点です。`};
-  }else if(best.givesCorner){
+  }else if(best.oppLegal===0){
+    tag="相手の場所を減らせ";
+    text={kids:`おすすめは★の場所だよ。「${tag}」相手の置ける場所を0にして、パスにできるよ！`,
+      normal:`おすすめは★${c}。「${tag}」相手の合法手を0にして、パスを取れます。`,
+      detail:`おすすめは★${c}（考え方：${tag}）。${nums}。相手はパスになり、実質2手連続で打てます。`};
+  }else if(exact){
+    tag="最後は数える";
+    text={kids:`おすすめは★の場所だよ。「${tag}」最後まで数えると、★がいちばんよかったよ。`,
+      normal:`おすすめは★${c}。「${tag}」最後まで読むと、石が一番多く残る手です。`,
+      detail:`おすすめは★${c}（考え方：${tag}）。${nums}。残り${rated.empties}マスを最後まで読んでいます。`};
+  }else if(evals.every(e=>e.givesCorner)){
     tag="すみのとなりは罠";
     text={kids:`おすすめは★の場所だよ。どこに置いてもすみを取られそうだから、いちばんましな手を選んだよ。`,
       normal:`おすすめは★${c}。どの手も相手に角を渡してしまうので、いちばんましな手を選びました。`,
       detail:`おすすめは★${c}（考え方：${tag}）。${nums}。全ての合法手が角献上になる局面で、損失の小さい手を選んでいます。`};
-  }else if(best.oppLegal===0||(best.oppLegal<=3&&maxOppLegal-best.oppLegal>=4)){
+  }else if(best.oppLegal<=3&&maxOppLegal-best.oppLegal>=4){
     tag="相手の場所を減らせ";
-    text=best.oppLegal===0
-      ?{kids:`おすすめは★の場所だよ。「${tag}」相手の置ける場所を0にして、パスにできるよ！`,
-        normal:`おすすめは★${c}。「${tag}」相手の合法手を0にして、パスを取れます。`,
-        detail:`おすすめは★${c}（考え方：${tag}）。${nums}。相手はパスになり、実質2手連続で打てます。`}
-      :{kids:`おすすめは★の場所だよ。「${tag}」相手の置ける場所が${best.oppLegal}か所になるよ。`,
-        normal:`おすすめは★${c}。「${tag}」相手の合法手を${best.oppLegal}か所まで減らせます。`,
-        detail:`おすすめは★${c}（考え方：${tag}）。${nums}。機動力の差を広げる手です。`};
-  }else if(someGiveCorner){
+    text={kids:`おすすめは★の場所だよ。「${tag}」相手の置ける場所が${best.oppLegal}か所になるよ。`,
+      normal:`おすすめは★${c}。「${tag}」相手の合法手を${best.oppLegal}か所まで減らせます。`,
+      detail:`おすすめは★${c}（考え方：${tag}）。${nums}。機動力の差を広げる手です。`};
+  }else if(!best.givesCorner&&temptingTrap){
     tag="すみのとなりは罠";
     text={kids:`おすすめは★の場所だよ。「${tag}」相手にすみを渡さない手だよ。`,
       normal:`おすすめは★${c}。「${tag}」相手に角を献上しない手です。`,
       detail:`おすすめは★${c}（考え方：${tag}）。${nums}。X・C打ちなど、角を渡す手を避けています。`};
-  }else if(endgame){
-    tag="たくさん取るな";
-    text={kids:`おすすめは★の場所だよ。最後はたくさん返して回収だよ。`,
-      normal:`おすすめは★${c}。終盤は石数の回収に回ります。`,
-      detail:`おすすめは★${c}（考え方：${tag}の終盤）。${nums}。終盤は機動力より石数回収を優先します。`};
-  }else{
+  }else if(best.flips<=2&&(greedyOther||!others.length||maxOppLegal-best.oppLegal<3)){
     tag="たくさん取るな";
     text={kids:`おすすめは★の場所だよ。「${tag}」少なく返すと、相手に場所をあげにくいよ。`,
       normal:`おすすめは★${c}。「${tag}」序盤は少なく返す手が強いです。`,
-      detail:`おすすめは★${c}（考え方：${tag}）。${nums}。開放度が小さく、自分の機動力を保てます。`};
+      detail:`おすすめは★${c}（考え方：${tag}）。${nums}。返す石が少なく、自分の機動力を保てます。`};
+  }else if(maxOppLegal-best.oppLegal>=3){
+    tag="相手の場所を減らせ";
+    text={kids:`おすすめは★の場所だよ。「${tag}」ほかの手より、相手の置ける場所が少なくなるよ。`,
+      normal:`おすすめは★${c}。「${tag}」相手の合法手は${best.oppLegal}か所で、多い手の${maxOppLegal}か所より少なくなります。`,
+      detail:`おすすめは★${c}（考え方：${tag}）。${nums}。相手の合法手が最大${maxOppLegal}か所になる手もあります。`};
+  }else{
+    tag="先を読む";
+    text={kids:`おすすめは★の場所だよ。「${tag}」${SEARCH_DEPTH}つ先まで考えると、★が打ちやすかったよ。`,
+      normal:`おすすめは★${c}。「${tag}」${SEARCH_DEPTH}手先まで読むと、一番打ちやすくなる手です。`,
+      detail:`おすすめは★${c}（考え方：${tag}）。${nums}。${SEARCH_DEPTH}手先までの見込みで選んでいます。`};
   }
-  return{move:m,tag,text};
+  return{move:m,tag,text,exact};
+}
+/* 定石の途中では、定石の次の手をすすめる */
+function josekiAdvice(){
+  const line=game.josekiLine;
+  if(!line||!line.active)return null;
+  const course=JOSEKI_COURSES[line.course],next=course.moves[line.idx];
+  const m=next&&legalMoves(game.board,game.turn).find(q=>coord(q.x,q.y)===next.coord);
+  if(!m)return null;
+  return{move:m,tag:"決まった形",exact:false,
+    text:{kids:`おすすめは★の場所だよ。「決まった形」の続きだよ。${next.reason.kids}`,
+      normal:`おすすめは★${next.coord}。「決まった形」の続きです。${next.reason.normal}`,
+      detail:`おすすめは★${next.coord}（考え方：決まった形）。${next.reason.detail}`}};
 }
 function currentAdvice(){
   if(!game||game.over||game.busy||!game.sel.advice||!isHumanTurn())return null;
-  return adviceFor(game.board,game.turn);
+  return josekiAdvice()||adviceFor(game.board,game.turn);
+}
+/* 角を渡す手を止めるか。読み切りで損のない手なら止めない */
+function cornerWarning(board,color,move){
+  if(isCorner(move.x,move.y))return null;
+  const rated=rateBoard(board,color),cur=rated.evals.find(e=>e.move.x===move.x&&e.move.y===move.y);
+  if(!cur||!cur.givesCorner||!rated.evals.some(e=>!e.givesCorner))return null;
+  if(rated.exact&&cur.value===rated.best)return null;
+  return cornerMoves(applyMove(board,move,color),opp(color))[0];
 }
 function renderGame(view){
   const c=counts(game.board);
@@ -2545,15 +2754,8 @@ function onGameTap(x,y){
     renderGame({});return;
   }
   if(game.sel.guard){
-    const after=applyMove(game.board,move,game.turn);
-    const oppCorners=cornerMoves(after,opp(game.turn));
-    if(oppCorners.length&&!isCorner(x,y)){
-      const alternatives=legalMoves(game.board,game.turn).filter(m=>{
-        if(m.x===x&&m.y===y)return false;
-        return cornerMoves(applyMove(game.board,m,game.turn),opp(game.turn)).length===0;
-      });
-      if(alternatives.length){showGuard(move,oppCorners[0]);return;}
-    }
+    const corner=cornerWarning(game.board,game.turn,move);
+    if(corner){showGuard(move,corner);return;}
   }
   playMove(move);
 }
@@ -2599,13 +2801,10 @@ function playMove(move){
       line.active=false;
     }
   }
-  if(humanMove&&game.sel.advice&&!isCorner(move.x,move.y)){
-    const after=applyMove(game.board,move,color);
-    const oppCorners=cornerMoves(after,opp(color));
-    const hadAlternative=legalMoves(game.board,color).some(m=>
-      !(m.x===move.x&&m.y===move.y)&&cornerMoves(applyMove(game.board,m,color),opp(color)).length===0);
-    if(oppCorners.length&&hadAlternative){
-      const c=coord(oppCorners[0].x,oppCorners[0].y);
+  if(humanMove&&game.sel.advice){
+    const lost=cornerWarning(game.board,color,move);
+    if(lost){
+      const c=coord(lost.x,lost.y);
       game.notice={kids:"あっ、こうされちゃうよ。相手にすみを取られちゃう。",
         normal:`こうされちゃいます。相手が角${c}を取れます。`,
         detail:`相手の応手で角${c}を取られ、確定石を献上します。`};
@@ -2659,6 +2858,12 @@ function maybeAI(){
 function chooseAI(board,color,type){
   const moves=legalMoves(board,color);
   if(!moves.length)return null;
+  if(type==="teacher"){
+    /* 最善から少しだけ離れた手も混ぜ、毎回同じ進行にならないようにする */
+    const r=Deep.rate(board,color),near=r.moves.filter(m=>r.best-m.value<=(r.exact?0:.5));
+    const t=near[Math.floor(Math.random()*near.length)];
+    return moves.find(m=>m.x===t.x&&m.y===t.y);
+  }
   const scored=moves.map(m=>{
     const after=applyMove(board,m,color);
     const oppLegal=legalMoves(after,opp(color)).length;
@@ -2698,58 +2903,35 @@ function undoGame(){
 }
 
 /* ================= review (ふりかえり) ================= */
-/* 1手の簡易評価。角献上を最重に、相手の合法手数の増加・開放度・角の取り逃がしで損失の目安を出す */
+/* 1手の損を石数で出す。空きが少ないときは読み切り、それより前は数手先の見込み。
+   見込みの損は、考え方タグでも説明できるときだけミスとして数える */
+const BIG_LOSS={exact:4,search:6},SMALL_LOSS={exact:2,search:3};
 function analyzeMove(board,color,moveXY){
-  const moves=legalMoves(board,color);
-  const chosen=moves.find(m=>m.x===moveXY.x&&m.y===moveXY.y);
-  if(!chosen)return null;
-  const empties=board.flat().filter(c=>!c).length;
-  const endgame=empties<=10;
-  const evals=moves.map(m=>{
-    const after=applyMove(board,m,color);
-    return{move:m,flips:m.flips.length,
-      oppLegal:legalMoves(after,opp(color)).length,
-      givesCorner:cornerMoves(after,opp(color)).length>0,
-      open:openness(board,m,color)};
-  });
-  const cur=evals.find(e=>e.move.x===chosen.x&&e.move.y===chosen.y);
-  const safe=evals.filter(e=>!e.givesCorner);
-  const pool=safe.length?safe:evals;
-  const minOpp=Math.min(...pool.map(e=>e.oppLegal));
-  const minOpen=Math.min(...pool.map(e=>e.open));
-  const advice=adviceFor(board,color);
-  const adviceEval=evals.find(e=>e.move.x===advice.move.x&&e.move.y===advice.move.y);
-  const givesAvoidable=cur.givesCorner&&safe.length>0;
-  const cornerAvailable=moves.filter(m=>isCorner(m.x,m.y));
-  const missedCorner=cornerAvailable.length>0&&!isCorner(chosen.x,chosen.y);
-  const oppExcess=Math.max(0,cur.oppLegal-minOpp);
-  const openExcess=Math.max(0,cur.open-minOpen);
-  const parts={
-    cornerGive:givesAvoidable?100:0,
-    oppPlace:oppExcess*(endgame?3:9),
-    overTake:endgame?0:(cur.flips>=4?(cur.flips-3)*7+Math.max(0,openExcess-3)*1.5
-      :Math.max(0,openExcess-4)*1.5),
-    missedCorner:missedCorner?30:0
-  };
-  let loss=parts.cornerGive+parts.oppPlace+parts.overTake+parts.missedCorner;
-  const isAdvice=chosen.x===advice.move.x&&chosen.y===advice.move.y;
-  if(isAdvice)loss=Math.min(loss,5);
+  const rated=rateBoard(board,color);
+  const cur=rated.evals.find(e=>e.move.x===moveXY.x&&e.move.y===moveXY.y);
+  if(!cur)return null;
+  const advice=adviceFor(board,color,rated),adviceEval=rated.evals.find(e=>e.move===advice.move);
+  const isAdvice=cur===adviceEval,exact=rated.exact;
+  const cornerAvailable=rated.evals.filter(e=>isCorner(e.move.x,e.move.y)).map(e=>e.move);
+  const loss=isAdvice?0:Math.max(0,Math.round(rated.best-cur.value));
+  const givesAvoidable=cur.givesCorner&&rated.evals.some(e=>!e.givesCorner);
+  const missedCorner=cornerAvailable.length>0&&!isCorner(cur.move.x,cur.move.y);
+  const big=loss>=(exact?BIG_LOSS.exact:BIG_LOSS.search);
   let type=null;
-  if(loss>=18&&!isAdvice){
-    if(parts.cornerGive)type="cornerGive";
-    else{
-      const cand=[];
-      if(oppExcess>=2)cand.push(["oppPlace",parts.oppPlace]);
-      if(cur.flips>=4||openExcess>=7)cand.push(["overTake",parts.overTake]);
-      if(missedCorner)cand.push(["missedCorner",parts.missedCorner]);
-      if(!cand.length)cand.push(["oppPlace",parts.oppPlace],["overTake",parts.overTake]);
-      cand.sort((a,b)=>b[1]-a[1]);
-      type=cand[0][0];
-    }
+  if(big){
+    const oppMore=cur.oppLegal-adviceEval.oppLegal,flipMore=cur.flips-adviceEval.flips;
+    if(missedCorner&&isCorner(advice.move.x,advice.move.y))type="missedCorner";
+    else if(givesAvoidable&&!adviceEval.givesCorner)type="cornerGive";
+    else if(exact)type="endgame";
+    else if(cur.flips>=4&&flipMore>=2)type="overTake";
+    else if(oppMore>=2)type="oppPlace";
   }
-  return{chosen,cur,advice,adviceEval,givesAvoidable,missedCorner,cornerAvailable,
-    oppExcess,openExcess,loss:Math.round(loss),type,isAdvice,empties};
+  const good=isAdvice||(loss<(exact?SMALL_LOSS.exact:SMALL_LOSS.search)
+    &&(exact||(!givesAvoidable&&!missedCorner)));
+  return{chosen:cur.move,cur,advice,adviceEval,givesAvoidable,missedCorner,cornerAvailable,
+    loss,type,isAdvice,good,exact,empties:rated.empties};
 }
+const lossText=e=>e.exact?`読み切りで${e.loss}石の損`:`見込みで約${e.loss}石の損`;
 function analyzeGame(){
   if(game.reviewAnalysis)return game.reviewAnalysis;
   const targets=game.sel.ai==="two"?["B","W"]:[game.sel.human];
@@ -2764,19 +2946,20 @@ function analyzeGame(){
   const loserColor=winner?opp(winner):null;
   const lost=game.sel.ai==="two"?!!loserColor:(!!loserColor&&loserColor===game.sel.human);
   const pool=lost&&game.sel.ai==="two"?entries.filter(e=>e.color===loserColor):entries;
-  const ranked=pool.filter(e=>e.loss>=18&&e.type).sort((a,b)=>b.loss-a.loss);
+  const ranked=pool.filter(e=>e.type).sort((a,b)=>b.loss-a.loss);
   let worst=null;
-  for(const e of pool)if(!worst||e.loss>worst.loss)worst=e;
+  for(const e of ranked)if(!worst||e.loss>worst.loss)worst=e;
+  if(!worst)for(const e of pool)if(!worst||e.loss>worst.loss)worst=e;
   const selected=lost?ranked.slice(0,3):(worst?[worst]:[]);
-  const notable=selected.some(e=>e.loss>=18&&e.type);
+  const notable=selected.some(e=>e.type);
   game.reviewAnalysis={entries,worst,selected,lost,loserColor,notable};
   if(notable&&!game.reviewCounted){
     progress.mistakes=mistakeCounts();
-    game.reviewCountedTypes=selected.filter(e=>e.loss>=18&&e.type).map(e=>e.type);
+    game.reviewCountedTypes=selected.filter(e=>e.type).map(e=>e.type);
     for(const t of game.reviewCountedTypes)progress.mistakes[t]++;
     saveProgress();
     game.reviewCounted=true;
-    for(const e of selected.filter(en=>en.loss>=18&&en.type)){
+    for(const e of selected.filter(en=>en.type)){
       const typeInfo=MISTAKE_TYPES.find(t=>t.key===e.type);
       registerReview({source:"review",title:"ふりかえりの局面",
         board:e.board,color:e.color,
@@ -2794,7 +2977,7 @@ function mistakeTypeLabel(key){
 }
 function mistakeReason(e){
   const c=coord(e.move.x,e.move.y);
-  const nums=`返し${e.cur.flips}枚・相手の合法手${e.cur.oppLegal}か所・開放度${e.cur.open}、損失の目安${e.loss}`;
+  const nums=`返し${e.cur.flips}枚・相手の合法手${e.cur.oppLegal}か所・開放度${e.cur.open}、${lossText(e)}`;
   const advNums=`おすすめ手では相手の合法手${e.adviceEval.oppLegal}か所・開放度${e.adviceEval.open}`;
   if(e.type==="cornerGive")return{
     kids:"相手にすみを取られちゃう手だったんだ。「すみのとなりは罠」だね。",
@@ -2815,10 +2998,14 @@ function mistakeReason(e){
       normal:`角${corner}を取れるのに${c}に打ちました。「すみは宝物」です。`,
       detail:`${c}（考え方：すみは宝物）。角${corner}が確定石になる手でした。${nums}。`};
   }
+  if(e.type==="endgame")return{
+    kids:"最後まで数えると、もっと石がふえる手があったんだ。「最後は数える」だね。",
+    normal:`残り${e.empties}マスを最後まで読むと、${c}は${e.loss}石の損でした。「最後は数える」です。`,
+    detail:`${c}（考え方：最後は数える）。${nums}。残り${e.empties}マスの読み切りで、最善は石差${signed(e.adviceEval.value)}、この手は${signed(e.cur.value)}です。`};
   return{
     kids:"大きなもったいない手はなかったよ。",
     normal:"大きなもったいない手はありませんでした。",
-    detail:`損失の目安が大きい手はありませんでした。一番大きい手でも目安${e.loss}です。`};
+    detail:`損の大きい手はありませんでした。一番大きい手でも、${lossText(e)}です。`};
 }
 function tagReason(e){
   const c=coord(e.advice.move.x,e.advice.move.y);
@@ -2836,6 +3023,14 @@ function tagReason(e){
     kids:`「相手の場所を減らせ」相手の置ける場所が${e.adviceEval.oppLegal}か所になるね。`,
     normal:`おすすめは${c}。「相手の場所を減らせ」相手の合法手を${e.adviceEval.oppLegal}か所まで減らせます。`,
     detail:`おすすめは${c}（考え方：${tag}）。${nums}。機動力の差を広げる手です。`};
+  if(tag==="最後は数える")return{
+    kids:"「最後は数える」最後まで数えると、★がいちばんよかったね。",
+    normal:`おすすめは${c}。「最後は数える」最後まで読むと、石が一番多く残る手です。`,
+    detail:`おすすめは${c}（考え方：${tag}）。${nums}。残り${e.empties}マスの読み切りで、石差は${signed(e.adviceEval.value)}です。`};
+  if(tag==="先を読む")return{
+    kids:"「先を読む」相手がどう打つかまで考えると、★が打ちやすかったね。",
+    normal:`おすすめは${c}。「先を読む」${SEARCH_DEPTH}手先まで読むと、一番打ちやすくなる手です。`,
+    detail:`おすすめは${c}（考え方：${tag}）。${nums}。${SEARCH_DEPTH}手先までの見込みで選んでいます。`};
   return{
     kids:"「たくさん取るな」少なく返すと、相手に場所をあげにくいね。",
     normal:`おすすめは${c}。「たくさん取るな」少なく返す手が強いです。`,
@@ -2843,7 +3038,15 @@ function tagReason(e){
 }
 function showReview(){
   clearTimers();modalRoot.innerHTML="";
-  const a=analyzeGame();
+  if(!game.reviewAnalysis){ // 全部の手を読み直すので、先に一言出してから計算する
+    app.innerHTML=`${topbarHTML("ホーム")}
+      ${guideHTML("ふりかえり",T({kids:"1手ずつ調べているよ。ちょっと待ってね。",normal:"1手ずつ調べています。少しお待ちください。",detail:"全ての手を読み直しています。少しお待ちください。"}),0,0)}
+      <div class="board-zone">${boardHTML(game.board,{showCoords:layer!=="kids"})}</div>`;
+    bindTopbar(showHome,showReview);
+    later(()=>{analyzeGame();showReview();},60);
+    return;
+  }
+  const a=game.reviewAnalysis;
   const e=a.worst;
   document.body.classList.toggle("compact-board",layer==="detail");
   if(!e){
@@ -2859,20 +3062,20 @@ function showReview(){
   const guideText=rankedMode
     ?T({kids:`負けちゃったね。でも次に強くなるヒントが${a.selected.length}つ見つかったよ。押すと再挑戦できるよ。`,
         normal:`負けた対局です。もったいなかった手を${a.selected.length}つ、大きい順に表示します。タップで再挑戦できます。`,
-        detail:`負けた対局の分析です。損失の目安が大きい順に最大3手を表示します。タップでその局面を再挑戦できます。`})
+        detail:`負けた対局の分析です。損の大きい順に最大3手を表示します。タップでその局面を再挑戦できます。`})
     :a.notable
     ?T({kids:`一番もったいなかったのは${e.ply}手目だよ。きいろの場所に置いた手を見てみよう。`,
         normal:`一番もったいなかった手は${e.ply}手目（${colorName(e.color)} ${c}）です。`,
-        detail:`一番もったいなかった手は${e.ply}手目（${colorName(e.color)} ${c}）、型は「${mistakeTypeLabel(e.type)}」、損失の目安${e.loss}です。`})
+        detail:`一番もったいなかった手は${e.ply}手目（${colorName(e.color)} ${c}）、型は「${mistakeTypeLabel(e.type)}」、${lossText(e)}です。`})
     :T({kids:"大きなもったいない手はなかったよ。すごい！",
         normal:"大きなもったいない手はありませんでした。よい対局です。",
-        detail:`大きなもったいない手はありませんでした。一番大きい手は${e.ply}手目（${colorName(e.color)} ${c}）で、損失の目安${e.loss}です。`});
+        detail:`大きなもったいない手はありませんでした。一番大きい手は${e.ply}手目（${colorName(e.color)} ${c}）で、${lossText(e)}です。`});
   const detailList=layer==="detail"?`<div class="review-list"><h3>全部の手の判定一覧</h3>
-    <table><tr><th>手目</th><th>手</th><th>判定</th><th>型</th><th>損失の目安</th></tr>
+    <table><tr><th>手目</th><th>手</th><th>判定</th><th>型</th><th>損</th></tr>
     ${a.entries.map(en=>`<tr class="${en===e?"worst":""}">
       <td>${en.ply}手目 ${colorName(en.color)}</td><td>${coord(en.move.x,en.move.y)}</td>
-      <td>${en.isAdvice?"◎":en.loss<18?"○":en.loss<50?"△":"×"}</td>
-      <td>${en.type?esc(mistakeTypeLabel(en.type)):"ー"}</td><td>${en.loss}</td></tr>`).join("")}
+      <td>${en.isAdvice||en.loss===0?"◎":en.loss<4?"○":en.loss<10?"△":"×"}</td>
+      <td>${en.type?esc(mistakeTypeLabel(en.type)):"ー"}</td><td>${en.exact?"":"約"}${en.loss}石</td></tr>`).join("")}
     </table></div>`:"";
   app.innerHTML=`${topbarHTML("ホーム")}
     ${guideHTML("ふりかえり",guideText,0,0)}
@@ -2963,7 +3166,7 @@ function onReviewRetryTap(x,y){
     renderReviewRetry({});return;
   }
   const a=analyzeMove(e.board,e.color,{x,y});
-  const solved=a.isAdvice||(a.loss<18&&!a.givesAvoidable&&!a.missedCorner);
+  const solved=a.good;
   const played=applyMove(e.board,move,e.color);
   const view={last:moveKey(move),placed:moveKey(move),
     flipped:new Set(move.flips.map(([fx,fy])=>fx+","+fy))};
@@ -2977,7 +3180,7 @@ function onReviewRetryTap(x,y){
         detail:`解けました。${reason.detail}`}
       :{kids:`それもいい手だよ！すごいね。${reason.kids}`,
         normal:`それもいい手です。${reason.normal}`,
-        detail:`それも損失の目安が小さい手です。${reason.detail}`};
+        detail:`それも損の小さい手です。${reason.detail}`};
     renderReviewRetry(view);
     return;
   }
@@ -2991,7 +3194,7 @@ function onReviewRetryTap(x,y){
     if(!replies.length){
       reviewRetry.guide={kids:"相手はパスだけど、もっといい手があるよ。もう一度考えてみよう。",
         normal:"相手はパスですが、もっといい手があります。もう一度考えましょう。",
-        detail:`相手はパスですが、考え方「${e.advice.tag}」の手の方が損失の目安が小さいです。もう一度考えましょう。`};
+        detail:`相手はパスですが、考え方「${e.advice.tag}」の手の方が損を小さくできます。もう一度考えましょう。`};
       renderReviewRetry(view);
       return;
     }
@@ -3127,7 +3330,7 @@ function onReviewSessionTap(x,y){
   if(it.accept==="avoid")correct=playedCoord!==it.trap;
   else if(it.accept==="good"){
     const a=analyzeMove(board,it.color,{x,y});
-    correct=!!a&&(a.isAdvice||(a.loss<18&&!a.givesAvoidable&&!a.missedCorner));
+    correct=!!a&&a.good;
   }else correct=(it.answers||[it.answer]).includes(playedCoord);
   /* 間隔の更新：正解で次へ、間違いで1日に戻る。30日に正解したら卒業 */
   const queue=reviewQueue();
