@@ -205,7 +205,8 @@ ruby rt{font-size:.52em;font-weight:700;letter-spacing:0}
   content:"";width:34%;height:34%;border-radius:50%;
   background:#ff9d4d;box-shadow:0 0 0 2px rgba(0,0,0,.25);
 }
-.compare-note{margin:8px 0 2px;color:var(--sub);font-weight:700;font-size:.85rem;line-height:1.6}
+.compare td:first-child,.nb{white-space:nowrap}
+  .compare-note{margin:8px 0 2px;color:var(--sub);font-weight:700;font-size:.85rem;line-height:1.6}
 .cell.last{box-shadow:inset 0 0 0 3px var(--gold)}
 .cell.advice{box-shadow:inset 0 0 0 3px var(--gold)}
 .cell .advice-star{
@@ -742,7 +743,7 @@ KANJI_GRADES.forEach((s,i)=>{for(const ch of s)KANJI_GRADE[ch]=i+1;});
 const kanjiGradeOf=ch=>KANJI_GRADE[ch]||7;
 /* 語彙ごとの読み（漢字の出現順に | 区切り。= で始まるものは語全体の読み）。熟語・読みが文脈で変わる語を優先判定する */
 const WORD_READINGS={
-  "両者":"りょう|しゃ","人向け":"ひと|む","体験":"たい|けん","何枚":"なん|まい","並んで":"なら","並んだ":"なら","並ぶ":"なら","並び":"なら","修了":"しゅう|りょう","列":"れつ","同時":"どう|じ","向き":"む","当て":"あ","必ず":"かなら","必要":"ひつ|よう","早い":"はや","早く":"はや","毎回":"まい|かい","縦":"たて",
+  "答え":"こた",  "両者":"りょう|しゃ","人向け":"ひと|む","体験":"たい|けん","何枚":"なん|まい","並んで":"なら","並んだ":"なら","並ぶ":"なら","並び":"なら","修了":"しゅう|りょう","列":"れつ","同時":"どう|じ","向き":"む","当て":"あ","必ず":"かなら","必要":"ひつ|よう","早い":"はや","早く":"はや","毎回":"まい|かい","縦":"たて",
   "宝物":"たから|もの","場所":"ば|しょ","相手":"あい|て",
   "確定石":"かく|てい|せき","確定":"かく|てい","定石":"じょう|せき","起点":"き|てん",
   "第一歩":"だい|いっ|ぽ","二度":"に|ど","一度":"いち|ど","一手":"いっ|て","一緒":"いっ|しょ",
@@ -939,11 +940,26 @@ const PROBLEMS=[
 {"kind":"mobility","candidates":["a7","g4"],"answer":"a7","color":"W","board":"WWWW....WW.W....WWW.....WWBBBB..WBBBBBBBBBBBBBBB.....BWB......WB","id":"mobility-2"},
 {"kind":"mobility","candidates":["b3","h2"],"answer":"b3","color":"B","board":"........B.......B.WWWWW.BWWWWW..BWWWW...BBWW....B.BW....B.......","id":"mobility-3"},
 {"kind":"mobility","candidates":["b1","f5"],"answer":"b1","color":"B","board":"B.WWWB..BBBWWW..BBWWWW..BWWWWW..BWWWW...BWW.BW....W.............","id":"mobility-4"},
-{"kind":"mobility","candidates":["d6","e1"],"answer":"d6","color":"B","board":"...W.......WWW.B...WWWBB...WWWBB..WWWBBB..W.BWBB..WWWW......WW..","id":"mobility-5"},
-{"kind":"mountain","candidates":["c6","h7"],"answer":"h7","color":"B","board":"...............B....BBWB...WBWWB...WWWWB...WWWWB...WWWW...W..W..","id":"mountain-1"},
-{"kind":"mountain","candidates":["b2","h7"],"answer":"h7","color":"W","board":"...........WWB.W.BBWBBBW.BWBBBWW.WWWWWBW..BBBBBB..BBWB....BBBB..","id":"mountain-2"},
-{"kind":"mountain","candidates":["a2","b2"],"answer":"a2","color":"B","board":".......B..WWBBBBBWWWWBWBBWBWWWWBBBBWWWBBBBWWWB..B...............","id":"mountain-3"},
-{"kind":"mountain","candidates":["a4","b8"],"answer":"b8","color":"B","board":"....B.......BB......BBBB..WBWBBB.WBBBWBBWWWBWBW...WWBB....WBBBB.","id":"mountain-4"},
+{"kind":"mobility","candidates":["a4","f2"],"answer":"a4","color":"B","board":".................WWWWW...WBWW...WBWWW...BB......................","id":"mobility-5"},
+{"kind":"mobility","candidates":["c2","h6"],"answer":"c2","color":"B","board":"B.......BB.W....BBWWWWWWBBBBWBW.BBBBWWW..BWWWWW.B...W...........","id":"mobility-6"},
+{"kind":"mobility","candidates":["c3","c7"],"answer":"c7","color":"B","board":"....BBWW...WBWWW....WWW....WBWW...WWBBW....WBB.....BBBB...BBBBBB","id":"mobility-7"},
+{"kind":"mobility","candidates":["d7","g1"],"answer":"g1","color":"B","board":"..BBWW....WWWWWB..WWWWWB.WWWWWWB...WWWW....WWWWW....W.W.........","id":"mobility-8"},
+{"kind":"mobility","candidates":["f6","g5"],"answer":"f6","color":"W","board":"B......BB..B.BB.BBBBWBB.BBBWBB..BBWBBB..BWWBW...BWWWWW..WWWWWWW.","id":"mobility-9"},
+{"kind":"mobility","candidates":["b6","g5"],"answer":"b6","color":"B","board":"BBBBBWWWBBBBWWW.BBBWBW...BBBWW...BWWWW..B.WW....................","id":"mobility-10"},
+{"kind":"mobility","candidates":["a4","h4"],"answer":"h4","color":"W","board":".WWWWW..B.WWWW...BBBBBB...BWB.W..BBBB.....BBB.....BBB....WWWWW..","id":"mobility-11"},
+{"kind":"mobility","candidates":["b5","f3"],"answer":"b5","color":"W","board":".............B.....BB......BBBBB...BBBBWW.BBBBWBWWBBBBBBWWWWWBBB","id":"mobility-12"},
+{"kind":"mobility","candidates":["f7","g1"],"answer":"g1","color":"W","board":"..BBWW.B.BBBBBB..BBWBWB..BWBWBBB.WWBBBB.WW.BBB.B....B...........","id":"mobility-13"},
+{"kind":"mobility","candidates":["c8","h3"],"answer":"c8","color":"W","board":".........B......WBBBBBB..BWBBBB.BBBWBBBW.BBWWBBB..BWWWBB.B.WBBBB","id":"mobility-14"},
+{"kind":"mobility","candidates":["g1","g6"],"answer":"g1","color":"W","board":"WWWWW..BWWWWWWBBWWBWBBBBWBWBWBWWWWBWBB..WBBBBB....B.B...........","id":"mobility-15"},
+{"kind":"mobility","candidates":["a2","d2"],"answer":"a2","color":"W","board":"................BBBB....WBWBB...WBBWB...WBBBW.....B..W..........","id":"mobility-16"},
+{"kind":"mountain","candidates":["b6","h2"],"answer":"h2","color":"B","board":".................BBBBBBW..WWBWWW..WWBBWB..WWWWBB...BW..B........","id":"mountain-1"},
+{"kind":"mountain","candidates":["a7","b8"],"answer":"a7","color":"W","board":"......W.W.BB.W..WWBBB...WBWWWB..WBBWB...WBWB.....BBBB...........","id":"mountain-2"},
+{"kind":"mountain","candidates":["e3","h2"],"answer":"h2","color":"B","board":"..................B....W...BWWWB..BBWWWB...WWWWB..WWWW.B....B...","id":"mountain-3"},
+{"kind":"mountain","candidates":["a7","g3"],"answer":"a7","color":"W","board":"...BBB..W.BBBB..WWBBBB..WWBBBB..WBBWBB..BBBWW...................","id":"mountain-4"},
+{"kind":"mountain","candidates":["b1","b2"],"answer":"b1","color":"W","board":"..BWWWW...BBBW....BBBB....BWBBB...WWW....W.W....................","id":"mountain-5"},
+{"kind":"mountain","candidates":["b8","h5"],"answer":"b8","color":"B","board":"B.......BBWW.BB.BBWWBB..BBWBBW..BBBBWWW.BBBWWWWW...WWW....WWBBB.","id":"mountain-6"},
+{"kind":"mountain","candidates":["a7","g4"],"answer":"a7","color":"B","board":".W.BBBB.B.WWWB..BBWWBW..BBWBWW..BWBBWW..WWWWBW.....BBB....B.....","id":"mountain-7"},
+{"kind":"mountain","candidates":["f2","g1"],"answer":"g1","color":"W","board":".WWWBB...BWBB.....BWBB..BBWBBB.BBBWBBBBBBWWBWBWBB.WWBWBB..WBBBBB","id":"mountain-8"},
 {"kind":"parity","candidates":["a7","g2"],"answer":"a7","color":"B","board":"BWWBBB..BWBWBB..BWBBWBW.BWBBBWW.BWWBWBWWWWWWBWWW.BWWWBBW..BWWBBW","id":"parity-1"},
 {"kind":"parity","candidates":["f8","h3"],"answer":"f8","color":"B","board":"WBWWW...WWWWW...WBBBWW..WBWBWWWWWBBBWWWBWWBBWWWBWWWBBWWBBWWBB.WB","id":"parity-2"},
 {"kind":"parity","candidates":["a7","f2"],"answer":"a7","color":"B","board":"BBBB....BBBWW..WBBWWWWWWBBWBBBBWBWBBWBWWWWWWBWWW..WBWBWW.WWWWWWW","id":"parity-3"},
@@ -1758,11 +1774,11 @@ const keySet=ms=>new Set(ms.map(moveKey));
 
 /* ================= mistake types (review) ================= */
 const MISTAKE_TYPES=[
-  {key:"cornerGive",label:"角献上",stage:2},
-  {key:"overTake",label:"取りすぎ",stage:3},
-  {key:"oppPlace",label:"相手の場所を増やした",stage:4},
-  {key:"missedCorner",label:"角の取り逃がし",stage:1},
-  {key:"endgame",label:"最後の数えまちがい",stage:8}
+  {key:"cornerGive",label:{kids:"すみをあげた手",normal:"角献上"},stage:2},
+  {key:"overTake",label:{kids:"たくさん取りすぎ",normal:"取りすぎ"},stage:3},
+  {key:"oppPlace",label:{kids:"相手の場所をふやした手",normal:"相手の場所を増やした"},stage:4},
+  {key:"missedCorner",label:{kids:"すみの取りわすれ",normal:"角の取り逃がし"},stage:1},
+  {key:"endgame",label:{kids:"最後の数えまちがい",normal:"最後の数えまちがい"},stage:8}
 ];
 function mistakeCounts(){
   const m=(progress.mistakes&&typeof progress.mistakes==="object")?progress.mistakes:{};
@@ -1784,13 +1800,13 @@ function mistakePanelHTML(){
     ?T({kids:"まだ記録がないよ。対局が終わったら「ふりかえり」を押してみよう。",
         normal:"まだ記録がありません。対局後に「ふりかえり」を押すと、ここに記録されます。",
         detail:"記録はまだありません。終局後のふりかえりで、一番もったいなかった手の型を記録します。"})
-    :T({kids:`自分の記録だよ。一番多いのは「${top.label}」。おすすめの練習をやってみよう。`,
-        normal:`自分の対局の記録です。一番多い型は「${top.label}」です。`,
-        detail:`前の自分の記録とだけ比べます。一番多い型は「${top.label}」で、おすすめのStageです。`});
+    :T({kids:`自分の記録だよ。一番多いのは「${T(top.label)}」。おすすめの練習をやってみよう。`,
+        normal:`自分の対局の記録です。一番多い型は「${T(top.label)}」です。`,
+        detail:`前の自分の記録とだけ比べます。一番多い型は「${T(top.label)}」で、おすすめのStageです。`});
   return `<section class="mistake-panel" aria-label="ミスの型">
     <h2>ミスの型</h2><p>${esc(text)}</p>
     <div class="mistake-counts">${MISTAKE_TYPES.map(t=>
-      `<div class="mistake-count${top&&top.key===t.key?" top":""}"><span>${esc(t.label)}</span><b>${counts[t.key]}回</b></div>`).join("")}</div>
+      `<div class="mistake-count${top&&top.key===t.key?" top":""}"><span>${esc(T(t.label))}</span><b>${counts[t.key]}回</b></div>`).join("")}</div>
     ${top?`<div class="controls"><button type="button" class="btn primary" id="mistake-lesson-btn">おすすめ：Stage ${top.stage}「${esc(STAGES[top.stage].title)}」</button></div>`:""}
   </section>`;
 }
@@ -2270,7 +2286,7 @@ function showPracticeSelect(){
       <button type="button" class="stage-card" data-practice="${n}">
         <span class="stage-num">${n}</span>
         <span><h2>${esc(STAGES[n].title)}</h2><p>${esc(T(STAGES[n].sub))}</p></span>
-        <span class="meta"><span class="stamp todo">5問</span></span>
+        <span class="meta"><span class="stamp todo">${Math.min(PRACTICE_SIZE,practicePool(+n).length)}問</span></span>
       </button>`).join("")}</div>`;
   bindTopbar(showHome,showPracticeSelect);
   document.querySelectorAll("[data-practice]").forEach(b=>b.addEventListener("click",()=>startPractice(+b.dataset.practice)));
@@ -2442,7 +2458,7 @@ function compareTableHTML(rows){
     return `<div class="compare"><table>
       <tr><th>手</th><th>返す枚数</th><th>最後の石</th><th>最後に打つ人</th></tr>
       ${rows.map(r=>`<tr class="${r.good?"good":""}"><td>${r.coord}${r.good?" ◎":""}</td><td>${r.flips}枚</td>
-        <td>黒${r.final.B}・白${r.final.W}${layer==="detail"?`（石差${r.diff>0?"+":""}${r.diff}）`:""}</td>
+        <td><span class="nb">黒${r.final.B}</span>・<span class="nb">白${r.final.W}</span>${layer==="detail"?`<span class="nb">（石差${r.diff>0?"+":""}${r.diff}）</span>`:""}</td>
         <td>${r.last==="B"?"黒":"白"}</td></tr>`).join("")}
     </table></div>`;
   }
@@ -3345,7 +3361,7 @@ function analyzeGame(){
   const notable=selected.some(e=>e.type);
   game.reviewAnalysis={entries,worst,selected,lost,loserColor,notable};
   /* 自分の前の記録とくらべるため、1人で打った普通の対局だけを残す */
-  if(game.over&&!game.gameLogged&&game.sel.ai!=="two"&&!game.patternKey){
+  if(game.over&&!game.gameLogged&&game.sel.ai!=="two"&&!game.patternKey&&!game.josekiCourse){
     const types={};
     for(const en of entries)if(en.type)types[en.type]=(types[en.type]||0)+1;
     progress.games=[...gameLog(),{date:todayStr(),types}].slice(-30);
@@ -3371,7 +3387,7 @@ function analyzeGame(){
 const colorName=c=>c==="B"?"黒":"白";
 function mistakeTypeLabel(key){
   const t=MISTAKE_TYPES.find(t=>t.key===key);
-  return t?t.label:"";
+  return t?T(t.label):"";
 }
 function mistakeReason(e){
   const c=coord(e.move.x,e.move.y);
@@ -3635,7 +3651,7 @@ function showDojo(){
     ${items.length?`<div class="course-list">${MISTAKE_TYPES.map(t=>[t,dojoItems(t.key).length]).filter(q=>q[1]).map(([t,n])=>`
       <button type="button" class="stage-card" data-dojo="${t.key}">
         <span class="stage-num">${n}</span>
-        <span><h2>${esc(t.label)}</h2><p>考え方「${esc(STAGES[t.stage].card.name)}」</p></span>
+        <span><h2>${esc(T(t.label))}</h2><p>考え方「${esc(STAGES[t.stage].card.name)}」</p></span>
         <span class="meta"><span class="stamp todo">解く</span></span>
       </button>`).join("")}</div>`:""}
     <section class="mistake-panel"><h2>前の自分とくらべる</h2>
@@ -3644,7 +3660,7 @@ function showDojo(){
         :{kids:"いまは練習のとちゅうだよ。上の場面を1つ考えてみよう。",normal:"今は練習の途中です。上の局面を1つ解いてみましょう。",detail:`直近${c.k}局では、1局あたりの悪手は減っていません。型ごとの局面で練習できます。`})
         :T({kids:`あと${c.need}局ふりかえると、前の自分とくらべられるよ。`,normal:`あと${c.need}局ふりかえると、前の自分と比べられます。`,detail:`比較には4局分のふりかえりが必要です。あと${c.need}局です。`}))}</p>
       ${rows.length?`<div class="compare"><table><tr><th>1局あたりの数</th><th>前の${c.k}局</th><th>最近の${c.k}局</th></tr>
-        ${rows.map(t=>`<tr class="${c.now[t.key]<c.before[t.key]?"good":""}"><td>${esc(t.label)}</td><td>${n1(c.before[t.key])}</td><td>${n1(c.now[t.key])}</td></tr>`).join("")}</table></div>`:""}
+        ${rows.map(t=>`<tr class="${c.now[t.key]<c.before[t.key]?"good":""}"><td>${esc(T(t.label))}</td><td>${n1(c.before[t.key])}</td><td>${n1(c.now[t.key])}</td></tr>`).join("")}</table></div>`:""}
     </section>
     <div class="controls"><button type="button" class="btn ${items.length?"":"primary"}" id="dojo-game-btn">たいきょくする</button></div>`;
   bindTopbar(showHome,showDojo);
