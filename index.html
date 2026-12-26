@@ -17,7 +17,7 @@
   --board:#1e7a57; --board-dark:#176148; --board-line:#0f4d38;
   --stone-b:#22282a; --stone-w:#fdfdf8;
   --shadow:0 10px 28px rgba(24,52,38,.14);
-  --board-size:min(94vw,520px,calc(100dvh - 315px));
+  --board-size:min(94vw,520px,calc(100dvh - 330px)); /* cqw を使えない古いブラウザ用 */
 }
 @media (prefers-color-scheme:dark){
   :root{
@@ -176,25 +176,20 @@ ruby rt{font-size:.52em;font-weight:700;letter-spacing:0}
 .board{
   width:var(--board-size);min-width:250px;aspect-ratio:1;
   background:linear-gradient(145deg,var(--board),var(--board-dark));
-  border-radius:14px;padding:2.2%;
+  border-radius:14px;padding:3px 8px 8px 3px;
   box-shadow:var(--shadow),inset 0 0 0 3px var(--board-line);
-  display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
+  display:grid;grid-template-columns:15px repeat(8,minmax(0,1fr));grid-template-rows:15px repeat(8,minmax(0,1fr));
   gap:2px;position:relative;
-}
-body.compact-board{--board-size:min(94vw,520px,calc(100dvh - 440px))}
-@media (max-width:560px){
-  :root{--board-size:min(94vw,520px,calc(100dvh - 375px))}
-  body.compact-board{--board-size:min(94vw,520px,calc(100dvh - 500px))}
 }
 .cell{
   border:0;padding:0;margin:0;min-height:0;position:relative;border-radius:4px;
   background:rgba(255,255,255,.045);
   box-shadow:inset 0 0 0 1px rgba(0,0,0,.18);
-  display:grid;place-items:center;
+  display:grid;place-items:center;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
 }
-.cell .coord{
-  position:absolute;top:2px;left:4px;font-size:.58rem;font-weight:800;
-  color:rgba(255,255,255,.55);pointer-events:none;letter-spacing:.02em;
+.edge{
+  display:grid;place-items:center;font-size:.72rem;font-weight:800;line-height:1;
+  color:rgba(255,255,255,.82);pointer-events:none;user-select:none;-webkit-user-select:none;
 }
 .cell.legal{cursor:pointer}
 .cell.legal::after{
@@ -376,6 +371,67 @@ body.compact-board{--board-size:min(94vw,520px,calc(100dvh - 440px))}
 .modal p{margin:0 0 18px;line-height:1.7;font-weight:700;color:var(--sub)}
 .modal .controls{margin-top:0}
 [hidden]{display:none !important}
+
+/* ---------- 盤のある画面：説明・盤・ボタンを1画面に収める ---------- */
+.topbar-title{flex:1;min-width:0;margin:0;font-weight:900;font-size:1rem;line-height:1.35;text-align:center;text-wrap:balance}
+.icon-btn{
+  flex:none;width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;
+  border:2px solid var(--line);background:var(--panel);color:var(--ink);
+}
+.icon-btn svg{width:22px;height:22px}
+body.board-screen .wrap{
+  min-height:100dvh;padding:6px 10px 0;display:flex;flex-direction:column;
+}
+body.board-screen .topbar{flex-wrap:nowrap;gap:8px;padding:0 0 6px}
+body.board-screen .topbar .icon-btn:last-child{margin-left:auto}
+body.board-screen .guide{
+  position:static;align-items:center;gap:10px;padding:8px 12px;border-radius:16px;
+  min-height:84px;box-shadow:none;
+}
+body.board-screen .guide-face{width:40px;height:40px}
+body.board-screen .guide-text{line-height:1.5;font-size:1rem}
+body.board-screen .progress-dots{margin-top:5px}
+body.board-screen .progress-dots span{width:8px;height:8px}
+body.board-screen .board-zone{
+  flex:1 0 min(100vw - 20px,clamp(240px,45dvh,300px));max-height:min(100vw - 20px,600px);
+  width:100%;margin-top:8px;container-type:size;place-items:center;
+}
+body.board-screen .board{width:min(100cqw,100cqh);min-width:0;box-shadow:inset 0 0 0 3px var(--board-line)}
+body.board-screen .wrap>.controls{
+  position:sticky;bottom:0;z-index:6;margin:0 -10px;gap:8px;
+  padding:10px 10px calc(8px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(transparent,var(--bg) 10px);
+}
+body.board-screen .wrap>.controls .btn{padding:8px 16px}
+body.board-screen .wrap>.controls .btn.primary{padding-inline:26px}
+@media (max-width:430px){
+  body.board-screen .wrap>.controls .btn{padding-inline:12px;font-size:.95rem}
+  body.board-screen .wrap>.controls .btn.primary{padding-inline:20px}
+}
+@media (max-height:600px){
+  body.board-screen .guide{min-height:72px;padding:6px 10px}
+  body.board-screen .guide-text{font-size:.95rem;line-height:1.45}
+}
+body.board-screen .scorebar{margin-top:6px;gap:8px;flex-wrap:nowrap}
+body.board-screen .score{flex:1 1 0;max-width:200px;min-width:0;padding:3px 10px;font-size:1.08rem;border-radius:12px}
+body.board-screen .region-legend{margin-top:6px}
+body.board-screen :is(.compare,.review-panel,.review-list,.bad-list,.pattern-meta,.reason-panel){width:100%;margin-top:8px;box-shadow:none}
+body.board-screen .compare{padding:4px 12px}
+body.board-screen .compare :is(th,td){padding:4px 6px}
+@media (min-width:700px){body.board-screen .wrap{padding-top:14px}}
+/* 横向きのスマホ：盤を左に置き、説明とボタンを右に並べる */
+@media (orientation:landscape) and (max-height:500px){
+  body.board-screen .wrap{max-width:none;padding:6px 10px 0 calc(100dvh + 4px)}
+  body.board-screen .board-zone{position:fixed;left:8px;top:6px;width:calc(100dvh - 12px);height:calc(100dvh - 12px);max-height:none;margin:0}
+  body.board-screen .wrap>.controls{margin-top:auto}
+}
+
+/* ---------- 設定シート ---------- */
+.modal.sheet .settings{flex-direction:column;align-items:stretch;gap:14px;margin:0}
+.modal.sheet .layer-label{display:block;text-align:left;font-size:.95rem}
+.modal.sheet .layer-switch button{flex:1;min-height:44px}
+.modal.sheet .kanji-setting{justify-content:space-between;font-size:.95rem}
+.modal.sheet .kanji-setting select{min-height:44px;padding:5px 14px}
 </style>
 </head>
 <body>
@@ -1325,6 +1381,10 @@ const modalRoot=document.getElementById("modal-root");
 /* 再描画のたびに、設定学年で未習の漢字へふりがなを付ける */
 const kanjiObserver=new MutationObserver(()=>{
   kanjiObserver.disconnect();
+  const boardScreen=!!app.querySelector(".board-zone");
+  if(document.body.classList.contains("board-screen")!==boardScreen){
+    document.body.classList.toggle("board-screen",boardScreen);scrollTo(0,0);
+  }
   annotateKanji(app);annotateKanji(modalRoot);
   kanjiObserver.observe(app,{childList:true,subtree:true});
   kanjiObserver.observe(modalRoot,{childList:true,subtree:true});
@@ -1357,6 +1417,26 @@ function settingsHTML(){
     </select></label>
   </div>`;
 }
+const backIcon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>`;
+const gearIcon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>`;
+/* 盤のある画面の上部。題名は上の1行に入れ、よみかたと漢字は設定シートに入れる */
+function headHTML(backLabel,title,text,stepIdx,stepTotal){
+  return `<div class="topbar">
+    <button type="button" class="icon-btn" id="back-btn" aria-label="${esc(backLabel)}にもどる">${backIcon}</button>
+    <h1 class="topbar-title">${esc(title)}</h1>
+    <button type="button" class="icon-btn" id="settings-btn" aria-label="設定">${gearIcon}</button>
+  </div>${guideHTML("",text,stepIdx,stepTotal)}`;
+}
+function showSettingsSheet(onLayer){
+  modalRoot.innerHTML=`<div class="modal-back"><div class="modal sheet" role="dialog" aria-modal="true" aria-label="設定">
+    ${settingsHTML()}
+    <div class="controls"><button type="button" class="btn primary" id="settings-close">とじる</button></div></div></div>`;
+  const close=()=>{modalRoot.innerHTML="";};
+  bindSettings(()=>{close();if(onLayer)onLayer();});
+  document.getElementById("settings-close").addEventListener("click",close);
+  modalRoot.firstElementChild.addEventListener("click",ev=>{if(ev.target===ev.currentTarget)close();});
+  document.getElementById("settings-close").focus();
+}
 function topbarHTML(backLabel){
   return `<div class="topbar">
     ${backLabel?`<button type="button" class="back-btn" id="back-btn">← ${esc(backLabel)}</button>`:""}
@@ -1366,6 +1446,11 @@ function topbarHTML(backLabel){
 function bindTopbar(onBack,onLayer){
   const back=document.getElementById("back-btn");
   if(back&&onBack)back.addEventListener("click",()=>{clearTimers();onBack();});
+  const gear=document.getElementById("settings-btn");
+  if(gear)gear.addEventListener("click",()=>showSettingsSheet(onLayer));
+  else bindSettings(onLayer);
+}
+function bindSettings(onLayer){
   document.querySelectorAll("[data-layer]").forEach(b=>b.addEventListener("click",()=>{
     layer=b.dataset.layer;saveProgress();
     document.querySelectorAll("[data-layer]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.layer===layer));
@@ -1382,15 +1467,17 @@ function guideHTML(title,text,stepIdx,stepTotal,cls){
   const dots=stepTotal?`<div class="progress-dots" aria-hidden="true">${Array.from({length:stepTotal},(_,i)=>
     `<span class="${i<stepIdx?"done":i===stepIdx?"now":""}"></span>`).join("")}</div>`:"";
   return `<section class="guide ${cls||""}" aria-live="polite">${guideFace}
-    <div class="guide-body"><p class="guide-title">${esc(title)}</p>
+    <div class="guide-body">${title?`<p class="guide-title">${esc(title)}</p>`:""}
     <p class="guide-text" id="guide-text">${esc(text)}</p>${dots}</div></section>`;
 }
 
 /* Board renderer. opts: legal:Set("x,y"), candidates:Set, last:"x,y",
-   flipped:Set, placed:"x,y", flash:"x,y", onTap(x,y), showCoords */
+   flipped:Set, placed:"x,y", flash:"x,y", marks:Set("x,y")。盤のふちに a〜h と 1〜8 を出す */
 function boardHTML(board,opts={}){
-  let cells="";
+  const edge=t=>`<span class="edge" aria-hidden="true">${t}</span>`;
+  let cells=edge("")+[..."abcdefgh"].map(edge).join("");
   for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+    if(!x)cells+=edge(y+1);
     const key=x+","+y,stone=board[y][x];
     const cls=["cell"];
     if(!stone&&opts.regions&&opts.regions.has(key))cls.push("region-"+opts.regions.get(key));
@@ -1404,7 +1491,6 @@ function boardHTML(board,opts={}){
       (opts.placed===key?" placed":opts.flipped&&opts.flipped.has(key)?" flipped":"")):"";
     cells+=`<button type="button" class="${cls.join(" ")}" data-x="${x}" data-y="${y}"
       aria-label="${coord(x,y)}${stone?(stone==="B"?" 黒":" 白"):opts.advice===key?" おすすめ":""}">
-      ${opts.showCoords?`<span class="coord">${coord(x,y)}</span>`:""}
       ${opts.advice===key?`<span class="advice-star" aria-hidden="true">★</span>`:""}
       ${stone?`<span class="${stoneCls}"></span>`:""}</button>`;
   }
@@ -1671,7 +1757,7 @@ function reviewCardHTML(){
 
 /* ================= home ================= */
 function showHome(){
-  clearTimers();document.body.classList.remove("compact-board");
+  clearTimers();
   const cards=[1,2,3,4,5,6,7,8].map(n=>{
     const s=STAGES[n],done=progress.done[n];
     return `<button type="button" class="stage-card" data-stage="${n}">
@@ -1742,7 +1828,7 @@ function switchProfile(id){
   showHome();
 }
 function showProfiles(){
-  clearTimers();document.body.classList.remove("compact-board");
+  clearTimers();
   const only=rootData.profiles.length<=1;
   const rows=rootData.profiles.map(p=>{
     const isActive=p.id===rootData.activeProfileId;
@@ -1779,7 +1865,7 @@ function showProfiles(){
   document.getElementById("profile-add").addEventListener("click",()=>showProfileForm(null));
 }
 function showProfileForm(editId){
-  clearTimers();document.body.classList.remove("compact-board");
+  clearTimers();
   const editing=editId?rootData.profiles.find(p=>p.id===editId):null;
   const draft=editing
     ?{name:editing.name,icon:editing.icon,color:editing.color}
@@ -1896,9 +1982,8 @@ function step(){return stage().steps[lesson.stepIdx];}
 function renderLessonIntro(){
   const s=stage();
   lesson.guide=s.intro;
-  app.innerHTML=`${topbarHTML("ホーム")}
-    ${guideHTML(`Stage ${lesson.stageNo}「${s.title}」`,T(s.intro),0,s.steps.length)}
-    <div class="board-zone">${boardHTML(parseBoard(step().board),{showCoords:layer!=="kids"})}</div>
+  app.innerHTML=`${headHTML("ホーム",`Stage ${lesson.stageNo}「${s.title}」`,T(s.intro),0,s.steps.length)}
+    <div class="board-zone">${boardHTML(parseBoard(step().board))}</div>
     <div class="controls"><button type="button" class="btn primary" id="start-btn">${layer==="kids"?"はじめる":"レッスンを始める"}</button></div>`;
   bindTopbar(showHome,renderLessonIntro);
   document.getElementById("start-btn").addEventListener("click",()=>{lesson.phase="play";beginStep();});
@@ -1909,7 +1994,6 @@ function beginStep(){
   lesson.guide=step().q||COMPARE_TEXT.q;
   lesson.tsume=step().type==="tsume"?{first:null,done:false,replayIdx:null}:null;
   lesson.resultHTML="";
-  document.body.classList.remove("compact-board");
   renderStep({});
 }
 function turnPrefix(color){
@@ -1929,12 +2013,10 @@ function renderStep(view){
     for(const cells of emptyRegions(lesson.board))
       for(const[cx,cy]of cells)regions.set(cx+","+cy,cells.length%2?"odd":"even");
   }
-  app.innerHTML=`${topbarHTML("ホーム")}
-    ${guideHTML(`Stage ${lesson.stageNo}「${s.title}」 ${lesson.stepIdx+1}/${s.steps.length}`,guideText,lesson.stepIdx,s.steps.length)}
+  app.innerHTML=`${headHTML("ホーム",`Stage ${lesson.stageNo}「${s.title}」 ${lesson.stepIdx+1}/${s.steps.length}`,guideText,lesson.stepIdx,s.steps.length)}
     <div class="board-zone">${boardHTML(lesson.board,{
       legal:showLegal?keySet(legal):null,candidates:cand,regions,
-      last:view.last,placed:view.placed,flipped:view.flipped,flash:view.flash,marks:view.marks,
-      showCoords:layer!=="kids"})}</div>
+      last:view.last,placed:view.placed,flipped:view.flipped,flash:view.flash,marks:view.marks})}</div>
     ${st.showRegions?`<div class="region-legend">
       <span><span class="swatch odd"></span>${esc(T({kids:"きいろ＝1・3・5この場所",normal:"黄色＝奇数個の空き",detail:"黄色＝奇数個の空きエリア"}))}</span>
       <span><span class="swatch even"></span>${esc(T({kids:"青＝2・4この場所",normal:"青＝偶数個の空き",detail:"青＝偶数個の空きエリア"}))}</span>
@@ -2051,7 +2133,9 @@ function compareTableHTML(rows){
     showOpen?`<th>${layer==="detail"?"開放度":"まわりの空き"}</th>`:""}</tr>`;
   const note=!showOpen?"":layer==="detail"
     ?"開放度は、返した石ごとに周りの空きマスを数えて足した数です。同じ空きマスも重ねて数えるので、盤の印の数より大きくなることがあります。"
-    :T({kids:"盤の印は、置いた手で返した石のまわりの空きだよ。",normal:"盤の印は、打った手で返した石の周りの空きマスです。"});
+    :lesson.marks&&lesson.marks.size
+    ?T({kids:"盤の印は、置いた手で返した石のまわりの空きだよ。",normal:"盤の印は、打った手で返した石の周りの空きマスです。"})
+    :T({kids:"盤に印がないのは、返した石のまわりに空きがないからだよ。",normal:"盤に印がないのは、打った手で返した石の周りに空きマスがないからです。"});
   return `<div class="compare"><table>${head}${rows.map(r=>
     `<tr class="${r.good?"good":""}"><td>${r.coord}${r.good?" ◎":""}</td><td>${r.flips}枚</td><td>${r.oppLegal}か所${r.oppLegal===0?"（パス）":""}</td>${showOpen?`<td>${layer==="detail"?r.open:r.cells}</td>`:""}</tr>`
   ).join("")}</table>${note?`<p class="compare-note">${esc(note)}</p>`:""}</div>`;
@@ -2074,8 +2158,7 @@ function answerCompare(move){
     return row;
   });
   lesson.compareRows=rows;
-  const marks=lesson.stageNo===3?openCells(lesson.board,move,st.color):null;
-  document.body.classList.add("compact-board");
+  const marks=lesson.marks=lesson.stageNo===3?openCells(lesson.board,move,st.color):null;
   const correct=coord(move.x,move.y)===st.answer;
   if(!correct)registerLessonReview(lesson.stageNo,st);
   lesson.board=applyMove(lesson.board,move,st.color);
@@ -2143,7 +2226,6 @@ function finishTsume(view){
   if(!correctFirst)registerLessonReview(lesson.stageNo,st);
   lesson.tsume.done=true;
   lesson.phase="tsumeDone";
-  document.body.classList.add("compact-board");
   lesson.guide=correctFirst
     ?{kids:`おわり！黒${c.B}・白${c.W}だよ。最初の手${st.answer}が正解だったね！`,
       normal:`終局。黒${c.B}対白${c.W}（石差${diff>0?"+":""}${diff}）。最初の手${st.answer}が最善でした。`,
@@ -2209,7 +2291,6 @@ function advanceTsumeReplay(){
 function finishStage(){
   const s=stage();
   progress.done[lesson.stageNo]=true;saveProgress();
-  document.body.classList.remove("compact-board");
   lesson.guide=s.mission;
   const nextStage=lesson.stageNo<8?lesson.stageNo+1:null;
   app.innerHTML=`${topbarHTML("ホーム")}
@@ -2242,7 +2323,7 @@ function josekiProgress(){
   return{rabbit:!!j.rabbit,cow:!!j.cow};
 }
 function showJosekiSelect(){
-  clearTimers();document.body.classList.remove("compact-board");
+  clearTimers();
   const s=STAGES[5],done=josekiProgress();
   const cards=Object.keys(JOSEKI_COURSES).map(key=>{
     const c=JOSEKI_COURSES[key];
@@ -2261,7 +2342,6 @@ function showJosekiSelect(){
 }
 function startJosekiCourse(key){
   clearTimers();
-  document.body.classList.add("compact-board");
   joseki={key,idx:0,board:initialBoard(0),phase:"play",reasonIdx:0,view:{},
     guide:josekiPlayGuide(JOSEKI_COURSES[key].moves[0])};
   renderJoseki({});
@@ -2279,11 +2359,9 @@ function renderJoseki(view){
   const cand=joseki.phase==="play"&&move
     ?new Set([("abcdefgh".indexOf(move.coord[0]))+","+(+move.coord[1]-1)]):null;
   const shownIdx=Math.min(joseki.idx+1,JOSEKI_GUIDED);
-  app.innerHTML=`${topbarHTML("ホーム")}
-    ${guideHTML(`Stage 5「定石で練習」${course.name} ${shownIdx}/${JOSEKI_GUIDED}`,T(joseki.guide),joseki.idx,JOSEKI_GUIDED)}
+  app.innerHTML=`${headHTML("ホーム",`Stage 5「定石で練習」${course.name} ${shownIdx}/${JOSEKI_GUIDED}`,T(joseki.guide),joseki.idx,JOSEKI_GUIDED)}
     <div class="board-zone">${boardHTML(joseki.board,{
-      candidates:cand,last:view.last,placed:view.placed,flipped:view.flipped,
-      showCoords:layer!=="kids"})}</div>
+      candidates:cand,last:view.last,placed:view.placed,flipped:view.flipped})}</div>
     <div class="reason-panel"><span class="type-tag">考え方「${esc(reasonMove.tag)}」</span><br>${esc(T(reasonMove.reason))}</div>
     <div class="controls">
       <button type="button" class="btn" id="joseki-restart-btn">最初から</button>
@@ -2354,14 +2432,12 @@ function finishJosekiCourse(){
   saveProgress();
   const otherKey=joseki.key==="rabbit"?"cow":"rabbit";
   const finalMove=course.moves[JOSEKI_GUIDED-1];
-  document.body.classList.add("compact-board");
-  app.innerHTML=`${topbarHTML("ホーム")}
-    ${guideHTML(`Stage 5「${s.title}」${course.name}`,
+  app.innerHTML=`${headHTML("ホーム",`Stage 5「${s.title}」${course.name}`,
       T({kids:"案内はここまで。ここからは自由に打てるよ。おすすめ★を見ながら、まん中マンと対局しよう。",
         normal:"案内はここまでです。ここからは自由対局です。アドバイス付きで、相手はまん中マンです。",
         detail:"案内つきはe3までです。ここからはアドバイス付き自由対局（相手はまん中マン）で、定石を外れても考え方を1文添えます。終局後はふりかえりに接続します。"})+" "+T(finalMove.reason),
       JOSEKI_GUIDED,JOSEKI_GUIDED)}
-    <div class="board-zone">${boardHTML(joseki.board,{showCoords:layer!=="kids"})}</div>
+    <div class="board-zone">${boardHTML(joseki.board)}</div>
     <div class="thought-card">
       <div class="label">考え方カード</div>
       <h2>${esc(s.card.name)}</h2>
@@ -2382,7 +2458,6 @@ function finishJosekiCourse(){
 }
 function startJosekiFree(){
   clearTimers();
-  document.body.classList.remove("compact-board");
   const course=JOSEKI_COURSES[joseki.key];
   game={sel:{ai:"center",human:"B",handicap:0,guard:true,advice:adviceOn},
     board:joseki.board,turn:"W",history:[],record:[],plyOffset:JOSEKI_GUIDED,
@@ -2407,7 +2482,7 @@ function patternCatLabel(cat){
     :T({kids:"負けやすい形",normal:"負けやすいパターン",detail:"負けやすいパターン"});
 }
 function showPatternList(){
-  clearTimers();patternReplay=null;document.body.classList.remove("compact-board");
+  clearTimers();patternReplay=null;
   const section=cat=>`<h2 class="pattern-heading">${esc(patternCatLabel(cat))}</h2>
     <div class="pattern-list">${PATTERNS.filter(p=>p.cat===cat).map(p=>`
       <button type="button" class="stage-card pattern-card${cat==="lose"?" lose-card":""}" data-pattern="${p.key}">
@@ -2426,7 +2501,7 @@ function showPatternList(){
     b.addEventListener("click",()=>showPatternDetail(b.dataset.pattern)));
 }
 function showPatternDetail(key){
-  clearTimers();patternReplay=null;document.body.classList.add("compact-board");
+  clearTimers();patternReplay=null;
   const p=patternByKey(key);
   registerPatternReview(p);
   const board=parseBoard(p.board);
@@ -2435,26 +2510,23 @@ function showPatternDetail(key){
     kids:`黒${c.B}枚・白${c.W}枚。${p.turn==="B"?"黒の番だよ。":"白の番から始まるよ。"}`,
     normal:`黒${c.B}枚・白${c.W}枚。${p.turn==="B"?"黒番です。":"白番から始まります。"}`,
     detail:`黒${c.B}枚・白${c.W}枚。黒の合法手${legalMoves(board,"B").length}か所・白の合法手${legalMoves(board,"W").length}か所。${p.turn==="B"?"黒番":"白番"}から続けます。`});
-  app.innerHTML=`${topbarHTML("パターン集")}
-    ${guideHTML(`${patternCatLabel(p.cat)}「${p.name}」`,T(p.why),0,0)}
-    <div class="board-zone">${boardHTML(board,{showCoords:layer!=="kids"})}</div>
+  app.innerHTML=`${headHTML("パターン集",`${patternCatLabel(p.cat)}「${p.name}」`,T(p.why),0,0)}
+    <div class="board-zone">${boardHTML(board)}</div>
     <div class="pattern-meta">
       <span class="type-tag">${esc(T(p.sub))}</span><br>${esc(nums)}
       ${layer==="detail"?`<br>正式用語：${esc(p.formal)}<br><span class="source">出典：解説サイトや既存戦略で一般に知られる形です。盤面は、その形が現れる実戦局面の一例です。</span>`:""}
     </div>
     <div class="controls">
       <button type="button" class="btn primary" id="pattern-play-btn">この局面から打つ</button>
-      ${p.replay?`<button type="button" class="btn" id="pattern-replay-btn">不利になる流れを追う</button>`:""}
-      <button type="button" class="btn" id="pattern-list-btn">パターン集に戻る</button>
+      ${p.replay?`<button type="button" class="btn" id="pattern-replay-btn">不利になる流れ</button>`:""}
     </div>`;
   bindTopbar(showPatternList,()=>showPatternDetail(key));
   document.getElementById("pattern-play-btn").addEventListener("click",()=>startPatternGame(key));
   const replayBtn=document.getElementById("pattern-replay-btn");
   if(replayBtn)replayBtn.addEventListener("click",()=>startPatternReplay(key));
-  document.getElementById("pattern-list-btn").addEventListener("click",showPatternList);
 }
 function startPatternGame(key){
-  clearTimers();patternReplay=null;document.body.classList.remove("compact-board");
+  clearTimers();patternReplay=null;
   const p=patternByKey(key);
   const board=parseBoard(p.board);
   const stones=board.flat().filter(c=>c).length;
@@ -2474,7 +2546,7 @@ function startPatternGame(key){
   maybeAI();
 }
 function startPatternReplay(key){
-  clearTimers();document.body.classList.add("compact-board");
+  clearTimers();
   const p=patternByKey(key);
   patternReplay={key,idx:0,board:parseBoard(p.board),playing:true,view:{},
     guide:{kids:`「${p.name}」だよ。白がどう攻めてくるか、見てみよう。`,
@@ -2488,11 +2560,9 @@ function renderPatternReplay(view){
   const p=patternByKey(patternReplay.key);
   const total=p.replay.length;
   const done=patternReplay.idx>=total;
-  app.innerHTML=`${topbarHTML("パターン集")}
-    ${guideHTML(`不利になる流れ「${p.name}」 ${patternReplay.idx}/${total}`,T(patternReplay.guide),patternReplay.idx,total)}
+  app.innerHTML=`${headHTML("パターン集",`不利になる流れ「${p.name}」 ${patternReplay.idx}/${total}`,T(patternReplay.guide),patternReplay.idx,total)}
     <div class="board-zone">${boardHTML(patternReplay.board,{
-      last:view.last,placed:view.placed,flipped:view.flipped,flash:view.flash,
-      showCoords:layer!=="kids"})}</div>
+      last:view.last,placed:view.placed,flipped:view.flipped,flash:view.flash})}</div>
     <div class="controls">
       ${done?"":`<button type="button" class="btn primary" id="replay-next-btn">つぎの手</button>
       <button type="button" class="btn" id="replay-toggle-btn">${patternReplay.playing?"止める":"自動でつづける"}</button>`}
@@ -2538,7 +2608,7 @@ const AI_TYPES={
 };
 let game=null;
 function showGameSetup(preselectAI,prevSel){
-  clearTimers();document.body.classList.remove("compact-board");
+  clearTimers();
   const sel=prevSel?{...prevSel,ai:AI_TYPES[preselectAI]?preselectAI:prevSel.ai}
     :{ai:AI_TYPES[preselectAI]?preselectAI:"greedy",human:"B",handicap:0,guard:true,advice:adviceOn};
   if(sel.advice===undefined)sel.advice=adviceOn;
@@ -2725,13 +2795,12 @@ function renderGame(view){
   if(advice)guideParts.push(T(advice.text));
   const guideText=guideParts.length?guideParts.join(" "):T(game.guide);
   const gameTitle=game.patternKey?`パターン集「${patternByKey(game.patternKey).name}」`:`たいきょく（${aiName}）`;
-  app.innerHTML=`${topbarHTML(game.patternKey?"パターン集":"ホーム")}
-    ${guideHTML(gameTitle,guideText,0,0)}
+  app.innerHTML=`${headHTML(game.patternKey?"パターン集":"ホーム",gameTitle,guideText,0,0)}
     <div class="scorebar">
       <div class="score ${game.turn==="B"&&!game.over?"turn":""}"><span class="mini-stone b"></span>${c.B}<small>黒${game.sel.ai!=="two"&&game.sel.human==="B"?"・あなた":""}</small></div>
       <div class="score ${game.turn==="W"&&!game.over?"turn":""}"><span class="mini-stone w"></span>${c.W}<small>白${game.sel.ai!=="two"&&game.sel.human==="W"?"・あなた":""}</small></div>
     </div>
-    <div class="board-zone">${boardHTML(game.board,{legal,last:view.last,placed:view.placed,flipped:view.flipped,advice:advice?moveKey(advice.move):null,showCoords:layer!=="kids"})}</div>
+    <div class="board-zone">${boardHTML(game.board,{legal,last:view.last,placed:view.placed,flipped:view.flipped,advice:advice?moveKey(advice.move):null})}</div>
     <div class="controls">
       ${game.over?`<button type="button" class="btn primary" id="review-btn">ふりかえり</button>`:""}
       <button type="button" class="btn" id="undo-btn" ${game.history.length?"":"disabled"}>もどす</button>
@@ -3039,16 +3108,14 @@ function tagReason(e){
 function showReview(){
   clearTimers();modalRoot.innerHTML="";
   if(!game.reviewAnalysis){ // 全部の手を読み直すので、先に一言出してから計算する
-    app.innerHTML=`${topbarHTML("ホーム")}
-      ${guideHTML("ふりかえり",T({kids:"1手ずつ調べているよ。ちょっと待ってね。",normal:"1手ずつ調べています。少しお待ちください。",detail:"全ての手を読み直しています。少しお待ちください。"}),0,0)}
-      <div class="board-zone">${boardHTML(game.board,{showCoords:layer!=="kids"})}</div>`;
+    app.innerHTML=`${headHTML("ホーム","ふりかえり",T({kids:"1手ずつ調べているよ。ちょっと待ってね。",normal:"1手ずつ調べています。少しお待ちください。",detail:"全ての手を読み直しています。少しお待ちください。"}),0,0)}
+      <div class="board-zone">${boardHTML(game.board)}</div>`;
     bindTopbar(showHome,showReview);
     later(()=>{analyzeGame();showReview();},60);
     return;
   }
   const a=game.reviewAnalysis;
   const e=a.worst;
-  document.body.classList.toggle("compact-board",layer==="detail");
   if(!e){
     app.innerHTML=`${topbarHTML("ホーム")}
       ${guideHTML("ふりかえり",T({kids:"記録する手がなかったよ。",normal:"記録する手がありませんでした。",detail:"記録する手がありませんでした。"}),0,0)}
@@ -3077,9 +3144,8 @@ function showReview(){
       <td>${en.isAdvice||en.loss===0?"◎":en.loss<4?"○":en.loss<10?"△":"×"}</td>
       <td>${en.type?esc(mistakeTypeLabel(en.type)):"ー"}</td><td>${en.exact?"":"約"}${en.loss}石</td></tr>`).join("")}
     </table></div>`:"";
-  app.innerHTML=`${topbarHTML("ホーム")}
-    ${guideHTML("ふりかえり",guideText,0,0)}
-    <div class="board-zone">${boardHTML(e.board,{last:e.move.x+","+e.move.y,showCoords:layer!=="kids"})}</div>
+  app.innerHTML=`${headHTML("ホーム","ふりかえり",guideText,0,0)}
+    <div class="board-zone">${boardHTML(e.board,{last:e.move.x+","+e.move.y})}</div>
     ${rankedMode?`<div class="bad-list">${a.selected.map((en,i)=>`
       <button type="button" class="bad-item" data-bad="${i}">
         <span class="bad-rank">${i+1}</span>
@@ -3103,14 +3169,13 @@ function showReview(){
   document.querySelectorAll("[data-bad]").forEach(b=>b.addEventListener("click",()=>
     startReviewRetry(a.selected[+b.dataset.bad])));
   document.getElementById("review-game-btn").addEventListener("click",()=>{
-    document.body.classList.remove("compact-board");renderGame({});
+    renderGame({});
   });
   document.getElementById("review-home-btn").addEventListener("click",showHome);
 }
 let reviewRetry=null;
 function startReviewRetry(entry){
   clearTimers();modalRoot.innerHTML="";
-  document.body.classList.remove("compact-board");
   reviewRetry={entry,board:entry.board,phase:"play",
     guide:{kids:`もう一度考えてみよう。${colorName(entry.color)}の番だよ。どこに置くのがいいかな？`,
       normal:`再挑戦：${colorName(entry.color)}番。おすすめ手を探してください。`,
@@ -3129,13 +3194,10 @@ function renderReviewRetry(view){
       <button type="button" class="btn" id="retry-back-btn">ふりかえりに戻る</button>`;
   else if(reviewRetry.phase==="clear")
     controls=`<button type="button" class="btn primary" id="retry-back-btn">ふりかえりに戻る</button>
-      <button type="button" class="btn" id="retry-newgame-btn">もう一度対局</button>
-      <button type="button" class="btn" id="retry-home-btn">ホーム</button>`;
-  app.innerHTML=`${topbarHTML("ホーム")}
-    ${guideHTML("ふりかえり・再挑戦",T(reviewRetry.guide),0,0)}
+      <button type="button" class="btn" id="retry-newgame-btn">もう一度対局</button>`;
+  app.innerHTML=`${headHTML("ホーム","ふりかえり・再挑戦",T(reviewRetry.guide),0,0)}
     <div class="board-zone">${boardHTML(reviewRetry.board,{
-      legal,last:view.last,placed:view.placed,flipped:view.flipped,flash:view.flash,
-      showCoords:layer!=="kids"})}</div>
+      legal,last:view.last,placed:view.placed,flipped:view.flipped,flash:view.flash})}</div>
     <div class="controls">${controls}</div>`;
   bindTopbar(showHome,()=>renderReviewRetry(view));
   bindBoard(onReviewRetryTap);
@@ -3152,8 +3214,6 @@ function renderReviewRetry(view){
   if(back)back.addEventListener("click",showReview);
   const newGame=document.getElementById("retry-newgame-btn");
   if(newGame)newGame.addEventListener("click",()=>game.patternKey?startPatternGame(game.patternKey):startGame(game.sel));
-  const home=document.getElementById("retry-home-btn");
-  if(home)home.addEventListener("click",showHome);
 }
 function onReviewRetryTap(x,y){
   if(!reviewRetry||reviewRetry.phase!=="play")return;
@@ -3258,7 +3318,6 @@ function beginReviewQuestion(){
   reviewSession.board=boardFromString(it.board);
   reviewSession.guide=reviewQuestionGuide(it);
   reviewSession.resultHTML="";
-  document.body.classList.add("compact-board");
   renderReviewSession({});
 }
 function renderReviewSession(view){
@@ -3276,14 +3335,11 @@ function renderReviewSession(view){
       <button type="button" class="btn" id="review-quit-btn">今日はここまで</button>`;
   else if(reviewSession.phase==="answered")
     controls=`<button type="button" class="btn primary" id="review-next-btn">${reviewSession.idx>=total-1?"おわりへ":"つぎへ"}</button>
-      <button type="button" class="btn" id="review-lesson-btn">Stage ${it.lessonStage}「${esc(STAGES[it.lessonStage].title)}」を見る</button>
-      <button type="button" class="btn" id="review-quit-btn">ホーム</button>`;
-  app.innerHTML=`${topbarHTML("ホーム")}
-    ${guideHTML(`今日の復習 ${reviewSession.idx+1}/${total}`,T(reviewSession.guide),reviewSession.idx,total)}
+      <button type="button" class="btn" id="review-lesson-btn">Stage ${it.lessonStage}「${esc(STAGES[it.lessonStage].title)}」を見る</button>`;
+  app.innerHTML=`${headHTML("ホーム",`今日の復習 ${reviewSession.idx+1}/${total}`,T(reviewSession.guide),reviewSession.idx,total)}
     <div class="board-zone">${boardHTML(reviewSession.board,{
       legal,candidates:cand,advice:view.advice,
-      last:view.last,placed:view.placed,flipped:view.flipped,
-      showCoords:layer!=="kids"})}</div>
+      last:view.last,placed:view.placed,flipped:view.flipped})}</div>
     ${reviewSession.phase==="answered"?`<div class="reason-panel">
       <span class="type-tag">考え方「${esc(it.tag)}」</span><br>${esc(T(it.reason))}</div>`:""}
     <div class="controls">${controls}</div>`;
@@ -3376,7 +3432,6 @@ function onReviewSessionTap(x,y){
 }
 function finishReviewSession(){
   clearTimers();
-  document.body.classList.remove("compact-board");
   const total=reviewSession?reviewSession.ids.length:0;
   const correct=reviewSession?reviewSession.correctCount:0;
   const graduated=reviewSession?reviewSession.graduatedCount:0;
@@ -3416,7 +3471,6 @@ function finishReviewSession(){
 }
 function showReviewEmpty(){
   clearTimers();
-  document.body.classList.remove("compact-board");
   const next=nextReviewDue();
   const guide=next
     ?{kids:`今日の復習はないよ。つぎは${dateLabel(next)}だよ。その日になったら、また見てみてね。`,
