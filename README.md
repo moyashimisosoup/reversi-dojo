@@ -34,4 +34,16 @@ node tools/verify.mjs
 
 問題を足すときの手順と採用の条件は [docs/design-v4.md](docs/design-v4.md) にあります。設計、調査、台本も `docs/` にあります。
 
+## 費用と記録
+
+だれでも無料で使えます。学習の記録は、使っている端末のブラウザの中にだけ保存します。フォントを読み込むために Google Fonts へ接続します。
+
+## ライセンス
+
+- プログラム: [MIT License](LICENSE)
+- 問題、解説、設計書、ネコの絵: [CC BY 4.0](LICENSE-CONTENT.md)
+- フォントなど: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+
+表示を残せば、授業での利用、改変、再配布、商用の利用ができます。表示の例と対象の分け方は [LICENSE-CONTENT.md](LICENSE-CONTENT.md) にあります。
+
 ※「オセロ」は登録商標のため、このアプリでは「リバーシ」と書きます。
