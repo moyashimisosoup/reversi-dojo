@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/webp" href="assets/cats/02.webp">
 <title>リバーシ道場 試作</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -162,7 +162,12 @@ ruby rt{font-size:.52em;font-weight:700;letter-spacing:0}
   padding:12px 14px;box-shadow:var(--shadow);min-height:84px;
 }
 .guide.static{position:static}
-.guide-face{flex:none;width:52px;height:52px}
+.cat{display:block;object-fit:contain;transform:translate(3%,-3%) scale(1.15)} /* 画像のまわりの余白のぶんを広げる */
+.guide-face{flex:none;width:58px;height:58px}
+.profile-avatar .cat{width:86%;height:86%}
+.icon-picker .cat{width:44px;height:44px;margin:auto}
+.opp-cat{float:left;width:46px;height:46px;margin-right:8px}
+.card-cat{width:84px;height:84px;margin:0 auto 6px}
 .guide-body{min-width:0}
 .guide-title{font-weight:900;font-size:.95rem;margin:0 0 2px}
 .guide-text{margin:0;line-height:1.65;font-weight:700;font-size:1.02rem}
@@ -305,7 +310,7 @@ ruby rt{font-size:.52em;font-weight:700;letter-spacing:0}
   background:var(--panel2);border:2px solid var(--line);border-radius:14px;
   padding:8px 12px;font-weight:800;font-size:.9rem;
 }
-.mistake-count b{font-size:1.1rem;color:var(--accent)}
+.mistake-count b{font-size:1.1rem;color:var(--accent);white-space:nowrap}
 .mistake-count.top{border-color:var(--gold)}
 .mistake-panel .controls{justify-content:flex-start;margin-top:14px}
 .review-panel{
@@ -389,7 +394,7 @@ body.board-screen .guide{
   position:static;align-items:center;gap:10px;padding:8px 12px;border-radius:16px;
   min-height:84px;box-shadow:none;
 }
-body.board-screen .guide-face{width:40px;height:40px}
+body.board-screen .guide-face{width:46px;height:46px}
 body.board-screen .guide-text{line-height:1.5;font-size:1rem}
 body.board-screen .progress-dots{margin-top:5px}
 body.board-screen .progress-dots span{width:8px;height:8px}
@@ -661,7 +666,18 @@ const store={
   get(){try{return JSON.parse(localStorage.getItem("reversi-dojo-proto")||"{}");}catch(e){return{};}},
   set(v){try{localStorage.setItem("reversi-dojo-proto",JSON.stringify(v));}catch(e){}}
 };
-const PROFILE_ICONS=["🐱","🐶","🐰","🐼","🦊","🐸","⭐","🌸","🍎","🚀","⚽","🎵"];
+/* ネコの番号はプロフィールに保存するので、付け替えない（assets/README.md） */
+const CAT_NAMES=["しろねこ","クリーム","ちゃいろ","あかちゃ","ミルクティー","こげちゃ","すみいろ","あおはい","ぎんはい","うすむらさき",
+  "すないろ","うすももちゃ","ちゃトラ","キジトラ","サバトラ","しろくろ","みけ","サビ","ちゃしろ","ポイントがら",
+  "くろハチワレ","ちゃハチワレ","パンダふう","とらがら","しろとらがら","うしがら","かためぶち","あおはいのせなか","あかちゃしろ","みけハチワレ"];
+const catHTML=(n,cls="")=>`<img class="cat ${cls}" src="assets/cats/${String(n).padStart(2,"0")}.webp" width="192" height="192" alt="" aria-hidden="true">`;
+/* 前の版で選んだ絵文字は、同じ順番のネコに読み替える */
+const OLD_ICONS=["🐱","🐶","🐰","🐼","🦊","🐸","⭐","🌸","🍎","🚀","⚽","🎵"];
+const OLD_ICON_CATS=[2,14,1,23,3,11,13,12,4,9,16,10];
+const NEW_PROFILE_CATS=[2,17,15,21,13,1,30,7];
+const nextCat=i=>NEW_PROFILE_CATS[i%NEW_PROFILE_CATS.length];
+const toCat=(icon,i)=>Number.isInteger(icon)&&icon>=1&&icon<=CAT_NAMES.length?icon
+  :OLD_ICONS.includes(icon)?OLD_ICON_CATS[OLD_ICONS.indexOf(icon)]:nextCat(i);
 const PROFILE_COLORS=["#f6d8a8","#f4b8c1","#a8d8b9","#a8c8ec","#d3b8ec","#f2e3a1","#b8e0e8","#e8c39e"];
 function newProfileId(){return "p"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 function defaultProfileData(){
@@ -675,7 +691,7 @@ function sanitizeProfile(p,idx){
   return{
     id:typeof p.id==="string"&&p.id?p.id:newProfileId(),
     name:typeof p.name==="string"&&p.name.trim()?p.name.trim().slice(0,12):"プロフィール"+(idx+1),
-    icon:PROFILE_ICONS.includes(p.icon)?p.icon:PROFILE_ICONS[idx%PROFILE_ICONS.length],
+    icon:toCat(p.icon,idx),
     color:PROFILE_COLORS.includes(p.color)?p.color:PROFILE_COLORS[idx%PROFILE_COLORS.length],
     data
   };
@@ -699,7 +715,7 @@ function loadRoot(){
   /* 旧形式（または初回）：今までの記録を最初のプロフィールに引き継ぐ */
   const legacy=(raw&&typeof raw==="object"&&!Array.isArray(raw))?raw:{};
   const first=sanitizeProfile({id:newProfileId(),name:"プロフィール1",
-    icon:PROFILE_ICONS[0],color:PROFILE_COLORS[0],data:legacy},0);
+    icon:nextCat(0),color:PROFILE_COLORS[0],data:legacy},0);
   return{version:2,activeProfileId:first.id,profiles:[first]};
 }
 const rootData=loadRoot();
@@ -743,6 +759,7 @@ KANJI_GRADES.forEach((s,i)=>{for(const ch of s)KANJI_GRADE[ch]=i+1;});
 const kanjiGradeOf=ch=>KANJI_GRADE[ch]||7;
 /* 語彙ごとの読み（漢字の出現順に | 区切り。= で始まるものは語全体の読み）。熟語・読みが文脈で変わる語を優先判定する */
 const WORD_READINGS={
+  "通信":"つう|しん","送信":"そう|しん","送る":"おく","送り":"おく","伝わ":"つた","絵":"え","案内役":"あん|ない|やく","広告":"こう|こく","無料":"む|りょう","接続元":"せつ|ぞく|もと","外部":"がい|ぶ","外へ":"そと","学習":"がく|しゅう","使える":"つか","読み込":"よ|こ",
   "答え":"こた",  "両者":"りょう|しゃ","人向け":"ひと|む","体験":"たい|けん","何枚":"なん|まい","並んで":"なら","並んだ":"なら","並ぶ":"なら","並び":"なら","修了":"しゅう|りょう","列":"れつ","同時":"どう|じ","向き":"む","当て":"あ","必ず":"かなら","必要":"ひつ|よう","早い":"はや","早く":"はや","毎回":"まい|かい","縦":"たて",
   "宝物":"たから|もの","場所":"ば|しょ","相手":"あい|て",
   "確定石":"かく|てい|せき","確定":"かく|てい","定石":"じょう|せき","起点":"き|てん",
@@ -1663,14 +1680,8 @@ let timers=[];
 function later(fn,ms){const id=setTimeout(fn,ms);timers.push(id);return id;}
 function clearTimers(){timers.forEach(clearTimeout);timers=[];}
 
-const guideFace=`<svg class="guide-face" viewBox="0 0 64 64" aria-hidden="true">
-  <circle cx="32" cy="32" r="29" fill="#22282a"/>
-  <circle cx="32" cy="32" r="29" fill="url(#gg)"/>
-  <defs><radialGradient id="gg" cx="35%" cy="30%"><stop offset="0%" stop-color="#ffffff" stop-opacity=".35"/><stop offset="60%" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>
-  <circle cx="23" cy="30" r="3.2" fill="#fff"/><circle cx="41" cy="30" r="3.2" fill="#fff"/>
-  <path d="M24 41 Q32 47 40 41" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
-  <circle cx="17" cy="38" r="4" fill="#e88" opacity=".55"/><circle cx="47" cy="38" r="4" fill="#e88" opacity=".55"/>
-</svg>`;
+/* 案内役は、プロフィールで選んだネコ。絵は飾りなので読み上げからは外す */
+const guideFace=()=>catHTML(activeProfile().icon,"guide-face");
 
 function settingsHTML(){
   const opts=[["kids","こども"],["normal","ふつう"],["detail","くわしく"]];
@@ -1734,7 +1745,7 @@ function bindSettings(onLayer){
 function guideHTML(title,text,stepIdx,stepTotal,cls){
   const dots=stepTotal?`<div class="progress-dots" aria-hidden="true">${Array.from({length:stepTotal},(_,i)=>
     `<span class="${i<stepIdx?"done":i===stepIdx?"now":""}"></span>`).join("")}</div>`:"";
-  return `<section class="guide ${cls||""}" aria-live="polite">${guideFace}
+  return `<section class="guide ${cls||""}" aria-live="polite">${guideFace()}
     <div class="guide-body">${title?`<p class="guide-title">${esc(title)}</p>`:""}
     <p class="guide-text" id="guide-text">${esc(text)}</p>${dots}</div></section>`;
 }
@@ -2045,7 +2056,7 @@ function showHome(){
   app.innerHTML=`
     ${topbarHTML(null)}
     <div class="profile-bar">
-      <span class="profile-avatar" style="background:${prof.color}" aria-hidden="true">${prof.icon}</span>
+      <span class="profile-avatar" style="background:${prof.color}" aria-hidden="true">${catHTML(prof.icon)}</span>
       <span class="profile-current">
         <small>${esc(T({kids:"いまのプロフィール",normal:"現在のプロフィール",detail:"現在のプロフィール"}))}</small>
         <b>${esc(prof.name)}</b>
@@ -2084,8 +2095,10 @@ function showHome(){
     ${mistakePanelHTML()}
     <p class="home-note" id="home-note">${esc(T({kids:"よみかたは上のボタンで変えられるよ。おうちの人と一緒に読んでもOK。",
       normal:"「よみかた」で説明の深さを切り替えられます。問題と盤は同じです。",
-      detail:"説明レイヤーはこども／ふつう／くわしくの3段階。局面・正解は共通で、言葉と数値だけが変わります。"}))}</p>`;
+      detail:"説明レイヤーはこども／ふつう／くわしくの3段階。局面・正解は共通で、言葉と数値だけが変わります。"}))}</p>
+    <div class="controls"><button type="button" class="btn" id="go-about">このアプリについて</button></div>`;
   bindTopbar(null,showHome);
+  document.getElementById("go-about").addEventListener("click",showAbout);
   document.getElementById("go-profiles").addEventListener("click",showProfiles);
   document.getElementById("go-review").addEventListener("click",startReviewSession);
   document.querySelectorAll("[data-stage]").forEach(b=>b.addEventListener("click",()=>startStage(+b.dataset.stage)));
@@ -2099,9 +2112,9 @@ function showHome(){
 }
 
 /* ================= profiles (プロフィール分け) ================= */
-/* 切替画面は名前とアイコンだけ。進捗や成績の比較表示はしない */
+/* 切替画面は名前とネコだけ。進捗や成績の比較表示はしない */
 function profileAvatarHTML(p){
-  return `<span class="profile-avatar" style="background:${p.color}" aria-hidden="true">${p.icon}</span>`;
+  return `<span class="profile-avatar" style="background:${p.color}" aria-hidden="true">${catHTML(p.icon)}</span>`;
 }
 function switchProfile(id){
   if(!rootData.profiles.some(p=>p.id===id))return;
@@ -2123,7 +2136,7 @@ function showProfiles(){
         ${profileAvatarHTML(p)}<span class="pname">${esc(p.name)}</span>
         ${isActive?`<span class="stamp">${esc(T({kids:"いま使っている",normal:"使用中",detail:"使用中"}))}</span>`:""}
       </button>
-      <button type="button" class="btn" data-edit="${p.id}">${esc(T({kids:"なおす",normal:"名前・アイコン",detail:"名前・アイコン変更"}))}</button>
+      <button type="button" class="btn" data-edit="${p.id}">${esc(T({kids:"なおす",normal:"名前・ネコ",detail:"名前・ネコ変更"}))}</button>
       <button type="button" class="btn danger" data-delete="${p.id}"${only?" disabled":""}
         aria-label="${esc(p.name)}を${layer==="kids"?"消す":"削除"}">${esc(T({kids:"消す",normal:"削除",detail:"削除"}))}</button>
     </div>`;
@@ -2154,7 +2167,7 @@ function showProfileForm(editId){
   const editing=editId?rootData.profiles.find(p=>p.id===editId):null;
   const draft=editing
     ?{name:editing.name,icon:editing.icon,color:editing.color}
-    :{name:"",icon:PROFILE_ICONS[rootData.profiles.length%PROFILE_ICONS.length],
+    :{name:"",icon:nextCat(rootData.profiles.length),
       color:PROFILE_COLORS[rootData.profiles.length%PROFILE_COLORS.length]};
   function render(){
     const previewName=draft.name.trim()||T({kids:"なまえ",normal:"名前",detail:"名前"});
@@ -2162,21 +2175,21 @@ function showProfileForm(editId){
       ${guideHTML(editing
           ?T({kids:"プロフィールをなおす",normal:"プロフィールの変更",detail:"プロフィールの変更"})
           :T({kids:"あたらしいプロフィール",normal:"新しいプロフィールの作成",detail:"新しいプロフィールの作成"}),
-        T({kids:"名前とアイコンと色を選んでね。",
-          normal:"名前・アイコン・色を選んでください。",
-          detail:"名前（12文字まで）・アイコン・色を設定します。記録と設定はこのプロフィール用に新しく始まります。"}),0,0,"static")}
+        T({kids:"名前とネコと色を選んでね。選んだネコが案内するよ。",
+          normal:"名前・ネコ・色を選んでください。選んだネコが案内します。",
+          detail:`名前（12文字まで）・ネコ・色を設定します。選んだネコが案内役になります。${editing?"":"記録と設定はこのプロフィール用に新しく始まります。"}`}),0,0,"static")}
       <div class="profile-form">
         <div class="profile-preview">
-          <span class="profile-avatar" id="profile-preview-avatar" style="background:${draft.color}" aria-hidden="true">${draft.icon}</span>
+          <span class="profile-avatar" id="profile-preview-avatar" style="background:${draft.color}" aria-hidden="true">${catHTML(draft.icon)}</span>
           <b id="profile-preview-name">${esc(previewName)}</b>
         </div>
         <label class="field-label" for="profile-name">${esc(T({kids:"なまえ",normal:"名前",detail:"名前"}))}</label>
         <input type="text" id="profile-name" maxlength="12" autocomplete="off"
           placeholder="${esc(T({kids:"なまえを入れてね",normal:"名前を入力",detail:"名前を入力"}))}"
           value="${esc(draft.name)}">
-        <span class="field-label" id="icon-label">${esc(T({kids:"アイコン",normal:"アイコン",detail:"アイコン"}))}</span>
+        <span class="field-label" id="icon-label">${esc(T({kids:"案内してくれるネコ",normal:"案内役のネコ",detail:"案内役のネコ"}))}</span>
         <div class="icon-picker" role="group" aria-labelledby="icon-label">
-          ${PROFILE_ICONS.map(ic=>`<button type="button" data-icon="${ic}" aria-pressed="${draft.icon===ic}" aria-label="アイコン ${ic}">${ic}</button>`).join("")}
+          ${CAT_NAMES.map((name,i)=>`<button type="button" data-icon="${i+1}" aria-pressed="${draft.icon===i+1}" aria-label="${name}">${catHTML(i+1)}</button>`).join("")}
         </div>
         <span class="field-label" id="color-label">${esc(T({kids:"色",normal:"色",detail:"色"}))}</span>
         <div class="color-picker" role="group" aria-labelledby="color-label">
@@ -2197,7 +2210,7 @@ function showProfileForm(editId){
         draft.name.trim()||T({kids:"なまえ",normal:"名前",detail:"名前"});
     });
     document.querySelectorAll("[data-icon]").forEach(b=>b.addEventListener("click",()=>{
-      draft.name=nameInput.value;draft.icon=b.dataset.icon;render();
+      draft.name=nameInput.value;draft.icon=+b.dataset.icon;render();
       document.getElementById("profile-name").focus();
     }));
     document.querySelectorAll("[data-color]").forEach(b=>b.addEventListener("click",()=>{
@@ -2255,6 +2268,23 @@ function confirmDeleteProfile(id){
 
 /* ================= lessons ================= */
 let lesson=null; // {stageNo, stepIdx, board, phase, hintIdx, guide:{...}, compareHTML}
+const STAGE_CATS=[1,5,13,15,17,20,22,26,28,30];
+const ABOUT=[
+  {title:{kids:"おうちの人へ",normal:"記録と通信"},
+   text:{kids:"記録は、この端末の中にだけ残ります。名前や記録を外へ送ることはありません。文字の形を読みこむために、Google のサービスにつながります。",
+     normal:"プロフィールと学習の記録は、この端末のブラウザの中にだけ保存します。外へは送りません。ブラウザのデータを消すと記録も消えます。文字の形（フォント）を読み込むため、Google Fonts に接続します。",
+     detail:"プロフィールと学習の記録は localStorage に保存し、外部へは送信しません。フォントは Google Fonts から読み込むため、接続元の IP アドレスなどが Google に伝わります。"}},
+  {title:{kids:"絵と文字",normal:"絵とフォント"},
+   text:{kids:"ネコの絵 © 2026 koten contributors（CC BY 4.0）。文字は M PLUS Rounded 1c と Zen Maru Gothic を使っています。",
+     normal:"ネコの絵 © 2026 koten contributors（CC BY 4.0）。フォントは M PLUS Rounded 1c と Zen Maru Gothic（どちらも SIL Open Font License）を使っています。"}}
+];
+function showAbout(){
+  clearTimers();
+  app.innerHTML=`${topbarHTML("ホーム")}
+    ${guideHTML("このアプリについて",T({kids:"だれでもただで使えるよ。広告はないよ。",normal:"どなたでも無料で使えます。広告はありません。",detail:"無料で使えます。広告、ランキング、オンライン対戦はありません。"}),0,0,"static")}
+    ${ABOUT.map(a=>`<section class="mistake-panel"><h2>${esc(T(a.title))}</h2><p>${esc(T(a.text))}</p></section>`).join("")}`;
+  bindTopbar(showHome,showAbout);
+}
 function startStage(n){
   clearTimers();
   if(n===5){showJosekiSelect();return;}
@@ -2298,7 +2328,7 @@ function finishPractice(){
       normal:`${lesson.practice.steps.length}問終わりました。間違えた問題は、明日からの復習に入ります。`,
       detail:`${lesson.practice.steps.length}問終了です。間違えた問題は復習に登録し、1日後から間隔を空けて出題します。`}),0,0,"static")}
     <div class="thought-card">
-      <div class="label">考え方カード</div>
+      ${catHTML(STAGE_CATS[lesson.stageNo],"card-cat")}<div class="label">考え方カード</div>
       <h2>${esc(s.card.name)}</h2><p>${esc(T(s.card.text))}</p>
     </div>
     <div class="controls">
@@ -2631,7 +2661,7 @@ function finishStage(){
   app.innerHTML=`${topbarHTML("ホーム")}
     ${guideHTML(`Stage ${lesson.stageNo}「${s.title}」クリア！`,T(s.mission),s.steps.length,s.steps.length)}
     <div class="thought-card">
-      <div class="label">考え方カード</div>
+      ${catHTML(STAGE_CATS[lesson.stageNo],"card-cat")}<div class="label">考え方カード</div>
       <h2>${esc(s.card.name)}</h2>
       <p>${esc(T(s.card.text))}</p>
       ${layer==="detail"?`<p class="formal">正式用語：${esc(s.card.formal)}</p>`:""}
@@ -2777,7 +2807,7 @@ function finishJosekiCourse(){
       JOSEKI_GUIDED,JOSEKI_GUIDED)}
     <div class="board-zone">${boardHTML(joseki.board)}</div>
     <div class="thought-card">
-      <div class="label">考え方カード</div>
+      ${catHTML(STAGE_CATS[lesson.stageNo],"card-cat")}<div class="label">考え方カード</div>
       <h2>${esc(s.card.name)}</h2>
       <p>${esc(T(s.card.text))}</p>
       ${layer==="detail"?`<p class="formal">正式用語：${esc(s.card.formal)}</p>`:""}
@@ -2939,10 +2969,10 @@ function advancePatternReplay(){
 
 /* ================= game ================= */
 const AI_TYPES={
-  greedy:{name:"たくさん取るマン",desc:{kids:"いちばん多く返すよ",normal:"返し枚数だけを見る相手",detail:"貪欲：返し枚数最大。開放度を無視する"}},
-  corner:{name:"すみねらいマン",desc:{kids:"すみをねらってくるよ",normal:"角を最優先する相手",detail:"角最優先、X・C回避。辺の形は見ない"}},
-  center:{name:"まん中マン",desc:{kids:"まん中に集まってくるよ",normal:"少なく返して中央に集まる相手",detail:"返し少・開放度低を好む。終盤は弱い"}},
-  teacher:{name:"先生",desc:{kids:"いちばん強いよ。なれてきたらいどんでみよう",normal:"先を読んで打つ、一番強い相手",detail:`${SEARCH_DEPTH}手先まで読み、空き${EXACT_EMPTIES}マスからは最後まで読み切る`}}
+  greedy:{cat:24,name:"たくさん取るマン",desc:{kids:"いちばん多く返すよ",normal:"返し枚数だけを見る相手",detail:"貪欲：返し枚数最大。開放度を無視する"}},
+  corner:{cat:21,name:"すみねらいマン",desc:{kids:"すみをねらってくるよ",normal:"角を最優先する相手",detail:"角最優先、X・C回避。辺の形は見ない"}},
+  center:{cat:12,name:"まん中マン",desc:{kids:"まん中に集まってくるよ",normal:"少なく返して中央に集まる相手",detail:"返し少・開放度低を好む。終盤は弱い"}},
+  teacher:{cat:7,name:"先生",desc:{kids:"いちばん強いよ。なれてきたらいどんでみよう",normal:"先を読んで打つ、一番強い相手",detail:`${SEARCH_DEPTH}手先まで読み、空き${EXACT_EMPTIES}マスからは最後まで読み切る`}}
 };
 let game=null;
 function showGameSetup(preselectAI,prevSel){
@@ -2952,7 +2982,7 @@ function showGameSetup(preselectAI,prevSel){
   if(sel.advice===undefined)sel.advice=adviceOn;
   function render(){
     const aiBtns=Object.keys(AI_TYPES).map(k=>
-      `<button type="button" data-ai="${k}" aria-pressed="${sel.ai===k}">${AI_TYPES[k].name}<small>${esc(T(AI_TYPES[k].desc))}</small></button>`).join("")
+      `<button type="button" data-ai="${k}" aria-pressed="${sel.ai===k}">${catHTML(AI_TYPES[k].cat,"opp-cat")}${AI_TYPES[k].name}<small>${esc(T(AI_TYPES[k].desc))}</small></button>`).join("")
       +`<button type="button" data-ai="two" aria-pressed="${sel.ai==="two"}">ふたり対戦<small>${esc(T({kids:"同じ画面で交代だよ",normal:"同じ端末で交代して打つ",detail:"同一端末2人対戦。家族用"}))}</small></button>`;
     app.innerHTML=`${topbarHTML("ホーム")}
       ${guideHTML("たいきょく",T({kids:"相手とルールを選んでね。ハンデをつけると、白がすみを持って始まるよ。",
@@ -3173,7 +3203,7 @@ function showGuard(move,corner){
     normal:`その手は相手に角${c}を取られます。Stage 2「すみのとなりは罠」を思い出しましょう。`,
     detail:`${coord(move.x,move.y)}に打つと相手が角${c}を取れます。確定石を献上する手です。`});
   modalRoot.innerHTML=`<div class="modal-back"><div class="modal" role="alertdialog" aria-labelledby="guard-title">
-    ${guideFace}<h2 id="guard-title">ほんとにそこ？</h2><p>${esc(reason)}</p>
+    ${guideFace()}<h2 id="guard-title">ほんとにそこ？</h2><p>${esc(reason)}</p>
     <div class="controls">
       <button type="button" class="btn primary" id="guard-stop">やめる</button>
       <button type="button" class="btn" id="guard-go">それでも打つ</button>
